@@ -1,0 +1,12 @@
+.gradle/
+build/
+**/build/
+target/
+**/target/
+.idea/
+*.iml
+local.properties
+.DS_Store
+**/.DS_Store
+.kotlin/
+*.har
