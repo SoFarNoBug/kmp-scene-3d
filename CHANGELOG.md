@@ -1,12 +1,23 @@
 # Changelog
 
-## Unreleased / 0.1.0 — 2026-12-28
+## Unreleased / 0.2.0 — 2026-12-29
+
+公开面零 wgpu（ADR 0004）。
+
+- [ADD] `EngineSurface` / `EngineSurfaces`（expect/actual）/ `FramePump` / `FixedStepFramePump` / `HostDrivenFramePump`
+- [ADD] `Engine.attach` / `setContent` / `start`/`stop` / `resize` / `renderOffscreen` → `EngineImage`
+- [CHANGE] `Renderer.renderToSurface` / `renderClear` 吃 `EngineSurface`；离屏改为 `renderInternal`（internal）
+- [CHANGE] `kmp-wgpu*` 依赖 `api` → `implementation`（单 artifact 藏后端）
+- [ADD] `Engine.onRenderError`（Present 失败回调，供 UI 层 onError）
+- [NOTE] `renderOffscreen` MVP 不 readback（`rgbaBytes` 空）
+- [NOTE] `0.1.x` 宿主注入 `GpuSurface` 仅历史；四端按 0.2 重验
+
+## 0.1.0 — 2026-12-28
 
 薄引擎核首发骨架（与 `kmp-wgpu` **0.7** tip 同波）。
 
 - [ADD] `Scene` / `Node` / `Mesh` / `CuboidGeometry` / `PerspectiveCamera` / `Engine` / `Renderer`
 - [ADD] PBR 子集材质 + 方向光 / ambient / `Environment` 占位；默认 `ColorSpace.SrgbPbr`；右手 Y-up
-- [ADD] `Renderer.render`（离屏 Device + depth）；`renderToSurface`（Fine Present 清屏；Session 暂不能建 buffer）
+- [ADD] `Renderer.render`（离屏 Device + depth）；`renderToSurface`（Fine Present）
 - [ADD] `PbrSceneSample`；`GltfLoader` 缝（`NoOpGltfLoader`）
 - [NOTE] 依赖 `kmp-wgpu` / `kmp-wgpu-surface` **0.7.0**（本地 `includeBuild("../kmp-wgpu")`）
-- [NOTE] 四端窗口壳与 Maven 渠道待补；Ohos 跟 wgpu 纪律

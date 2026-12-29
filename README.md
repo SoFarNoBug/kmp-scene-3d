@@ -6,22 +6,22 @@
 
 | | |
 |---|---|
-| 状态 | **0.1 tip**（库 API + 离屏 PBR Sample；渠道未发） |
-| 版本 | `0.1.0` |
+| 状态 | **0.2 tip**（公开面零 wgpu；渠道未发） |
+| 版本 | `0.2.0` |
 | Maven | `io.github.sofarnobug:kmp-scene-3d`（待发） |
-| 依赖 | `kmp-wgpu` + `kmp-wgpu-surface` **0.7.0**（`includeBuild` 本地） |
+| 依赖 | `kmp-wgpu` + `kmp-wgpu-surface` **0.7.0**（**implementation**，`includeBuild` 本地） |
 | License | 拟 MIT（随首发） |
 
 ## 分层
 
 ```text
-KMP App / 可选 Kuikly 适配
-    │
+UI 层（KuiklyScene3d / 原生 / CMP …）
+    │  EngineSurfaces / FramePump
     ▼
-kmp-scene-3d     ← 本库（Kotlin：Scene / Node / Renderer …）
-    │
+kmp-scene-3d     ← 本库（Scene / Engine / EngineSurface …）
+    │  implementation
     ▼
-kmp-wgpu (+ surface)  ← GPU 原语（Rust/wgpu 在 native）
+kmp-wgpu (+ surface)  ← 可换图形底座
 ```
 
 ## 文档

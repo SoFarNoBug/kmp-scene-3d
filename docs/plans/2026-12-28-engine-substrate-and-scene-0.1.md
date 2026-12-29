@@ -7,7 +7,7 @@
 
 1. **`kmp-wgpu` 0.7.0**：Engine substrate（depth + Instance + 细 Present 多 draw 无糖）+ `docs/idl-coverage.md` 骨架；ABI 新版本（拟 3）。
 2. **`kmp-scene-3d` 0.1.0**：独立仓薄引擎核；PBR 子集；宿主注入 `GpuSurface`；四端冒烟。
-3. **非目标**：Holm 拆光、glTF 实现、~95% IDL、代码生成管线、物理/编辑器、C++。
+3. **非目标**：glTF 实现、~95% IDL、代码生成管线、物理/编辑器、C++。
 
 ## 2. 依赖顺序
 

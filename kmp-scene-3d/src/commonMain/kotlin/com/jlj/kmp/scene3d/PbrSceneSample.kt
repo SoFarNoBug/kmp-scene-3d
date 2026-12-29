@@ -142,7 +142,7 @@ private fun Device.buildPbrCuboid(): PbrBuild {
         BufferUsage.MAP_READ or BufferUsage.COPY_DST,
     )
 
-    renderer.render(
+    renderer.renderInternal(
         scene = scene,
         camera = camera,
         device = this,

@@ -8,7 +8,7 @@ plugins {
 
 val mavenVersion: String = findProperty("mavenVersion") as? String
     ?: findProperty("MAVEN_VERSION") as? String
-    ?: "0.1.0"
+    ?: "0.2.0"
 val groupId: String = findProperty("groupId") as? String
     ?: findProperty("GROUP_ID") as? String
     ?: "io.github.sofarnobug"
@@ -36,8 +36,9 @@ kotlin {
     sourceSets {
         val commonMain by getting {
             dependencies {
-                api("io.github.sofarnobug:kmp-wgpu:0.7.0")
-                api("io.github.sofarnobug:kmp-wgpu-surface:0.7.0")
+                implementation("io.github.sofarnobug:kmp-wgpu:0.7.0")
+                implementation("io.github.sofarnobug:kmp-wgpu-surface:0.7.0")
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
             }
         }
         val androidMain by getting
@@ -77,7 +78,7 @@ mavenPublishing {
     }
     pom {
         name.set("kmp-scene-3d")
-        description.set("Thin KMP 3D engine core (scene graph + PBR subset); GPU via kmp-wgpu")
+        description.set("Thin KMP 3D engine core (scene graph + PBR subset); GPU backend hidden (kmp-wgpu)")
         url.set("https://github.com/SoFarNoBug/kmp-scene-3d")
         licenses {
             license {

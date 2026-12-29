@@ -34,15 +34,16 @@ import com.jlj.kmp.wgpu.writeBuffer
 /**
  * Submits Scene + Camera via kmp-wgpu fine API (no ModelPass / FullscreenPass).
  *
- * [render] — offscreen [Device]；[renderToSurface] — Present [SurfaceDevice] + depth。
+ * Public Present: [renderToSurface] with [EngineSurface].
+ * Offscreen Device path is [renderInternal] (module-internal).
  */
 class Renderer(
     var colorFormat: Int = TextureFormat.RGBA8_UNORM,
 ) {
     /**
-     * Offscreen / Device path: clear + draw cuboid meshes with simple PBR + optional depth.
+     * Offscreen / Device path (internal — wgpu types must not leak on public API).
      */
-    fun render(
+    internal fun renderInternal(
         scene: Scene,
         camera: PerspectiveCamera,
         device: Device,
@@ -238,6 +239,18 @@ class Renderer(
     fun renderToSurface(
         scene: Scene,
         camera: PerspectiveCamera,
+        surface: EngineSurface,
+        clearR: Float = 0.05f,
+        clearG: Float = 0.05f,
+        clearB: Float = 0.08f,
+        clearA: Float = 1f,
+    ) {
+        renderToGpuSurface(scene, camera, surface.gpu, clearR, clearG, clearB, clearA)
+    }
+
+    internal fun renderToGpuSurface(
+        scene: Scene,
+        camera: PerspectiveCamera,
         surface: GpuSurface,
         clearR: Float = 0.05f,
         clearG: Float = 0.05f,
@@ -248,9 +261,13 @@ class Renderer(
         val height = surface.configuration.height
         require(width > 0 && height > 0) { "bad surface size" }
         val sd = surface.surfaceDevice
-        val colorFormat = surface.preferredFormat().let { fmt ->
-            if (fmt == TextureFormat.RGBA8_UNORM_SRGB) TextureFormat.RGBA8_UNORM_SRGB
-            else TextureFormat.RGBA8_UNORM
+        // 必须用表面真实 format（H5 常为 BGRA8_*）；勿折叠成 RGBA，否则 WebGPU 校验失败黑屏。
+        val colorFormat = when (val fmt = surface.preferredFormat()) {
+            TextureFormat.RGBA8_UNORM_SRGB -> TextureFormat.RGBA8_UNORM_SRGB
+            TextureFormat.BGRA8_UNORM -> TextureFormat.BGRA8_UNORM
+            TextureFormat.BGRA8_UNORM_SRGB -> TextureFormat.BGRA8_UNORM_SRGB
+            TextureFormat.RGBA8_UNORM -> TextureFormat.RGBA8_UNORM
+            else -> fmt
         }
         val aspect = width.toFloat() / height.toFloat()
         val viewProj = camera.viewProjectionMatrix(aspect)
@@ -439,20 +456,21 @@ class Renderer(
 
     /** Clear the current swap frame and present (no mesh draws). */
     fun renderClear(
-        surface: GpuSurface,
+        surface: EngineSurface,
         clearR: Float = 0.05f,
         clearG: Float = 0.05f,
         clearB: Float = 0.08f,
         clearA: Float = 1f,
     ) {
-        val frame = surface.getCurrentTexture()
+        val gpu = surface.gpu
+        val frame = gpu.getCurrentTexture()
         val view = frame.createView()
         try {
-            val enc = surface.surfaceDevice.createCommandEncoder()
+            val enc = gpu.surfaceDevice.createCommandEncoder()
             val pass = enc.beginRenderPass(view, LoadOp.CLEAR, clearR, clearG, clearB, clearA)
             pass.end()
-            surface.surfaceDevice.queue.submit(enc.finish())
-            surface.present(frame)
+            gpu.surfaceDevice.queue.submit(enc.finish())
+            gpu.present(frame)
         } finally {
             runCatching { view.destroy() }
         }
