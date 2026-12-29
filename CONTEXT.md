@@ -2,7 +2,7 @@
 
 跨端 **薄 3D 引擎核**（Kotlin）：保留模式场景图 + 强分离 Renderer；首发 GPU 经 `kmp-wgpu`（**implementation**，不进公开面）。对标至少 [flutter_scene](https://pub.dev/packages/flutter_scene) 的能力提供路径；本核 **不含** 物理 / 音频 / 编辑器 / glTF 实现。与具体 UI 框架 **无关**。
 
-**版本：** `0.1.x` = 宿主注入 `GpuSurface` + UI 外泵；**仅本地 tip/历史，不 Central**。**`0.2`** = 公开面零 wgpu；见 [ADR 0004](docs/adr/0004-engine-public-api-hides-wgpu-0.2.md)。ADR 0001–0002 仍有效；0003 的 Present/帧泵由 0004 取代。
+**版本：** `0.1.x` = 宿主注入 `GpuSurface` + UI 外泵；**仅本地 tip/历史，不 Central**。**`0.2`** = 公开面零 wgpu；见 [ADR 0004](docs/adr/0004-engine-public-api-hides-wgpu-0.2.md)。**`0.3`** = FramePerf 推送契约；见 [ADR 0005](docs/adr/0005-frame-perf-push-contract-0.3.md)。ADR 0001–0002 仍有效；0003 的 Present/帧泵由 0004 取代。
 
 ## Language
 
@@ -45,6 +45,14 @@ _Avoid_：App；Kuikly Pager；与 `kmp-wgpu` `Device` 混名；把主循环焊�
 **FramePump**：
 引擎要帧的 **vsync/时钟源**；接口形如 `schedule(onFrame: (dt) -> Unit)`（示意）。**默认**：common 固定步长定时器（约 16ms）；宿主可覆盖成真 vsync。**仍由引擎**在回调里调 Renderer。
 _Avoid_：宿主覆盖后自己调 `renderToSurface` 当官方路径；引擎内再实现一套 Choreographer 等与 UI 层重复；无默认泵；`start()` 强制无泵即失败（已选有默认）
+
+**FramePerfSample**：
+引擎对一窗采样（约 1s）的性能成绩单：`fps`（成功提交帧率）、`frameMs`（提交段 CPU 墙钟均值）、`drawCalls`、三角形近似（后两者为窗内最后一次成功提交快照）。
+_Avoid_：把 `frameMs` 当成 GPU 完成时间或简单的 `1000/fps`；把系统整窗 FrameMetrics 误当成引擎提交成本
+
+**perfListener**：
+引擎上可选的 FramePerf 接收方；**仅当非空时**引擎才统计并约 1s 推送一次 `FramePerfSample`。
+_Avoid_：UI 层绕过引擎自算官方 FPS；无人听仍默认记账；本波提供拉取历史当官方路径
 
 **Renderer**：
 把 Scene + Camera 编成对 **EngineSurface** 的 GPU 提交；首发经 wgpu 细 API（不包 ModelPass）。由 Engine/帧泵驱动调用。

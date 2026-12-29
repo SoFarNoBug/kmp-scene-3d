@@ -40,6 +40,19 @@ import com.jlj.kmp.wgpu.writeBuffer
 class Renderer(
     var colorFormat: Int = TextureFormat.RGBA8_UNORM,
 ) {
+    /** Last successful Present/offscreen draw-call count (for FramePerf). */
+    var lastDrawCalls: Int = 0
+        internal set
+
+    /** Last successful frame triangle approx (sum of indexCount/3). */
+    var lastTriangleApprox: Int = 0
+        internal set
+
+    private fun recordDrawStats(drawCount: Int, triangleApprox: Int) {
+        lastDrawCalls = drawCount
+        lastTriangleApprox = triangleApprox
+    }
+
     /**
      * Offscreen / Device path (internal — wgpu types must not leak on public API).
      */
@@ -212,6 +225,9 @@ class Renderer(
         }
         pass.end()
         device.queue.submit(enc.finish())
+        var trisOff = 0
+        for (d in draws) trisOff += d.indexCount / 3
+        recordDrawStats(draws.size, trisOff)
 
         // Tear down frame GPU objects (MVP: no long-lived cache).
         for (d in draws) {
@@ -429,6 +445,9 @@ class Renderer(
             pass.end()
             sd.queue.submit(enc.finish())
             surface.present(frame)
+            var trisSurf = 0
+            for (d in draws) trisSurf += d.indexCount / 3
+            recordDrawStats(draws.size, trisSurf)
 
             for (d in draws) {
                 runCatching { d.materialBg.destroy() }
@@ -471,6 +490,8 @@ class Renderer(
             pass.end()
             gpu.surfaceDevice.queue.submit(enc.finish())
             gpu.present(frame)
+            lastDrawCalls = 0
+            lastTriangleApprox = 0
         } finally {
             runCatching { view.destroy() }
         }

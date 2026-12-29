@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased / 0.2.0 — 2026-12-29
+## Unreleased / 0.3.0 — 2026-12-29
+
+FramePerf 推送契约（ADR 0005）。
+
+- [ADD] `FramePerfSample` / `FramePerfListener`；`Engine.perfListener`（opt-in，约 1s 推送）
+- [ADD] `Renderer.lastDrawCalls` / `lastTriangleApprox`（成功提交后更新）
+- [NOTE] `frameMs` = 提交段 CPU 墙钟均值（可能含等 GPU）；非 GPU 完成时间；非 `1000/fps`
+
+## 0.2.0 — 2026-12-29
 
 公开面零 wgpu（ADR 0004）。
 

@@ -6,8 +6,8 @@
 
 | | |
 |---|---|
-| 状态 | **0.2 tip**（公开面零 wgpu；渠道未发） |
-| 版本 | `0.2.0` |
+| 状态 | **0.3 tip**（FramePerf 推送；ADR 0005） |
+| 版本 | `0.3.0` |
 | Maven | `io.github.sofarnobug:kmp-scene-3d`（待发） |
 | 依赖 | `kmp-wgpu` + `kmp-wgpu-surface` **0.7.0**（**implementation**，`includeBuild` 本地） |
 | License | 拟 MIT（随首发） |
