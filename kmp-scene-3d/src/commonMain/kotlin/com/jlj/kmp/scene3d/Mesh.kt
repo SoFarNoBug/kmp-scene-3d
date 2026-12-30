@@ -4,17 +4,29 @@ package com.jlj.kmp.scene3d
  * @CreateDate: 2026/12/29
  * @Author: sofarnobug
  * @Description: CPU 侧网格：交错顶点 + 索引。
- * 布局：pos3 + nrm3 + uv2 + tangent4（xyz + w 手性）— 每顶点 12 float（ADR 0006）。
+ * 非蒙皮：pos3 + nrm3 + uv2 + tangent4 = 12 float（ADR 0006）。
+ * 蒙皮：再接 joints4 + weights4 = 20 float（ADR 0007）。
  */
 class Mesh(
     val vertexInterleaved: FloatArray,
     val indices: IntArray,
+    /** true 时每顶点 [FLOATS_PER_SKINNED_VERTEX] float。 */
+    val skinned: Boolean = false,
 ) {
-    val vertexCount: Int get() = vertexInterleaved.size / FLOATS_PER_VERTEX
+    val floatsPerVertex: Int get() = if (skinned) FLOATS_PER_SKINNED_VERTEX else FLOATS_PER_VERTEX
+    val vertexCount: Int get() = vertexInterleaved.size / floatsPerVertex
     val indexCount: Int get() = indices.size
+    val strideBytes: Long get() = floatsPerVertex * 4L
+
+    init {
+        require(vertexInterleaved.size % floatsPerVertex == 0) {
+            "vertexInterleaved size ${vertexInterleaved.size} not divisible by $floatsPerVertex"
+        }
+    }
 
     companion object {
         const val FLOATS_PER_VERTEX: Int = 12
+        const val FLOATS_PER_SKINNED_VERTEX: Int = 20
         const val BYTES_PER_VERTEX: Int = FLOATS_PER_VERTEX * 4
         const val STRIDE_BYTES: Long = BYTES_PER_VERTEX.toLong()
     }

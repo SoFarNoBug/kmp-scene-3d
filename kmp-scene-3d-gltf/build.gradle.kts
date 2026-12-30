@@ -77,7 +77,9 @@ mavenPublishing {
     }
     pom {
         name.set("kmp-scene-3d-gltf")
-        description.set("GltfLoader bridge: kmp-gltf IR → kmp-scene-3d Scene")
+        description.set(
+            "唯一 glTF artifact（ADR 0007）：IR + Draco + IrGltfLoader → Scene；含 KTX2 入口",
+        )
         url.set("https://github.com/SoFarNoBug/kmp-scene-3d")
         licenses {
             license {

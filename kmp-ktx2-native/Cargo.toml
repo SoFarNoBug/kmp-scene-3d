@@ -1,0 +1,23 @@
+[package]
+name = "kmp_ktx2_native"
+version = "0.1.0"
+edition = "2021"
+description = "kmp-scene-3d KTX2 Basis transcoder (Android JNI M0)"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "kmp_ktx2_native"
+
+[dependencies]
+basisu = "0.1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

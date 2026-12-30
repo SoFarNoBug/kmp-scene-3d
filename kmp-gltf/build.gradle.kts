@@ -69,6 +69,8 @@ android {
     }
 }
 
+// ADR 0007：对外主坐标为 kmp-scene-3d-gltf；本模块默认不推中央仓。
+// 过渡 deprecated 别名：-PpublishDeprecatedKmpGltf=true
 mavenPublishing {
     coordinates(groupId, "kmp-gltf", project.version.toString())
     publishToMavenCentral(SonatypeHost.CENTRAL_PORTAL, automaticRelease = true)
@@ -76,8 +78,10 @@ mavenPublishing {
         signAllPublications()
     }
     pom {
-        name.set("kmp-gltf")
-        description.set("glTF/GLB → intermediate IR for kmp-scene-3d (KHR_draco via kmp-draco); zero engine types")
+        name.set("kmp-gltf (deprecated)")
+        description.set(
+            "DEPRECATED (ADR 0007): depend on kmp-scene-3d-gltf. Internal IR only.",
+        )
         url.set("https://github.com/SoFarNoBug/kmp-scene-3d")
         licenses {
             license {
@@ -94,5 +98,11 @@ mavenPublishing {
         scm {
             url.set("https://github.com/SoFarNoBug/kmp-scene-3d")
         }
+    }
+}
+
+tasks.matching { it.name.startsWith("publish") && it.name.contains("Maven") }.configureEach {
+    onlyIf {
+        findProperty("publishDeprecatedKmpGltf") == "true"
     }
 }

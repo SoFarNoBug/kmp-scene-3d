@@ -1,119 +1,127 @@
 # kmp-scene-3d
 
-跨端 **薄 3D 引擎核**（Kotlin）：保留模式场景图 + 强分离 Renderer；首发 GPU 经 `kmp-wgpu`（**implementation**，不进公开面）。对标至少 [flutter_scene](https://pub.dev/packages/flutter_scene) 的能力提供路径；本核 **不含** 物理 / 音频 / 编辑器 / glTF 实现。与具体 UI 框架 **无关**。
+跨端 **完整渲染引擎核**（Kotlin）：保留模式场景图 + 强分离 Renderer；首发 GPU 经 `kmp-wgpu`（**implementation**，不进公开面）。对标 [Filament](https://github.com/google/filament) / [flutter_scene](https://pub.dev/packages/flutter_scene) 的**渲染与资产路径**；本核 **不含** 物理 / 音频 / 编辑器。与具体 UI 框架 **无关**。
 
-**版本：** `0.1.x` 历史；**`0.2`** 公开面零 wgpu（[ADR 0004](docs/adr/0004-engine-public-api-hides-wgpu-0.2.md)）；**`0.3`** FramePerf（[ADR 0005](docs/adr/0005-frame-perf-push-contract-0.3.md)）；**`0.4`** Content-Complete（[ADR 0006](docs/adr/0006-content-complete-0.4.md)）。版本板：[docs/roadmap.md](docs/roadmap.md)。ADR 0001–0002 仍有效；0003 的 Present/帧泵由 0004 取代；0001 中 glTF「另仓」落点由 0006 改为同仓可发布模块。
+**版本：** `0.1`–`0.3` 历史；**`0.4`** Content-Complete（[ADR 0006](docs/adr/0006-content-complete-0.4.md)，主实现已落地、真机/渠道待发）；**目标 tip `0.5`** 完整渲染引擎（[ADR 0007](docs/adr/0007-complete-rendering-engine-0.5.md)）。版本板：[docs/roadmap.md](docs/roadmap.md)。ADR 0001 非目标（物理/音频/编辑器）仍有效；「薄到只够看」叙事由 0007 抬升。0006 的默认烘焙扁平与双 glTF artifact 由 0007 修正。
 
 ## Language
 
 **kmp-scene-3d**：
-独立引擎库产品名与拟 Maven artifact（`io.github.sofarnobug:kmp-scene-3d`）；职责是 Scene 图、相机、网格、材质与渲染调度。
-_Avoid_：kmp-wgpu；flutter_scene 移植；把 GPU 绑定写进本仓；把某一 UI 产品仓当本核依赖
+独立引擎库产品名与 Maven artifact（`io.github.sofarnobug:kmp-scene-3d`）；职责是 Scene 图、相机、网格、PBR、灯/影/IBL、动画调度与渲染提交。
+_Avoid_：kmp-wgpu；flutter_scene 移植；把 GPU 绑定写进本仓；把某一 UI 产品仓当本核依赖；自称含物理/音频/编辑器的游戏引擎
 
 **Scene**：
 节点与可渲染对象的根容器（保留模式）。
 _Avoid_：World（若未引入 ECS）；把 Device/Surface 叫 Scene
 
 **Node**：
-场景树节点：局部 TRS / `localTransform` 与子节点关系。
-_Avoid_：Entity（本核非 ECS 一等）；GameObject
+场景树节点：局部 TRS / `localTransform` 与子节点关系；**0.5** 起 glTF 默认保留层次（可运行时改子节点）。
+_Avoid_：Entity（本核非 ECS 一等）；GameObject；默认把整模烘成无层次的一坨顶点
 
 **Mesh**：
-可提交的几何：顶点/索引（内置几何或程序化数据）。**0.4** 起交错布局含 position / normal / uv / **tangent**（含手性）。
+可提交的几何：顶点/索引。**0.4** 起含 position / normal / uv / tangent；**0.5** 蒙皮另含 joint/weight（或等价布局）。
 _Avoid_：glTF Document；ModelPass；把 GPU buffer 当 Mesh 本体
 
 **Material** / **PhysicallyBasedMaterial**：
-着色参数与绑定意图：baseColor 因子与贴图、metallic-roughness 因子、**法线贴图**（0.4）；GPU Pipeline 由 Renderer/缓存持有。
-_Avoid_：把 WGSL 字符串当唯一公开材质 API；FullscreenPass 片元糖；本波半透明排序当默认
+glTF 核心 lit：baseColor、metallic-roughness（因子+**贴图**）、法线、**occlusion**、**emissive**、**alphaMode**；GPU Pipeline 由 Renderer/缓存持有。
+_Avoid_：只暴露 WGSL 字符串；用「只有因子没有 MR 贴图」冒充完整 PBR；Clearcoat/transmission 等扩展冒充 0.5 已交付
+
+**AlphaMode**：
+OPAQUE / MASK / BLEND；BLEND 按相机距离稳定排序。
+_Avoid_：靠改材质名跳过当透明正解；把 OIT 当 0.5 唯一路径
 
 **Light**：
-挂在 `Scene` 上的光源。**0.4**：`DirectionalLight` + `PointLight`（衰减）；经 **有上限、可配置的前向列表** 累加（默认上限 8）。
-_Avoid_：分簇/延迟当本波；把灯写死在 Renderer 单例；聚光/阴影冒充已交付
+挂在 `Scene` 上的光源：**Directional** + **Point** + **Spot**；可配置列表（默认 16～32）经简单分簇/分 tile 累加。
+_Avoid_：默认上限 8 且静默丢灯；无聚光却声称完整布光
 
-**Environment**：
-环境占位；**0.4** 仍可为色增强 / 弱 ambient，**不是**预过滤 IBL。
-_Avoid_：本波交付完整 studio IBL 烘焙管线
+**Shadow**：
+方向光级联（CSM）+ 点光/聚光阴影；可关可调。
+_Avoid_：仅接触阴影冒充阴影系统；无 shadow map 却写已交付
 
-**Camera** / **PerspectiveCamera**：
-视图与投影；首波以透视相机为主。
-_Avoid_：把 UI 屏幕坐标当世界相机
+**Environment** / **IBL**：
+预过滤环境光照（specular + irradiance）；可调强度/旋转；默认 studio；可由 HDR/EXR（或等价）生成。
+_Avoid_：纯色 ambient 冒充 IBL；把完整 IBL 说成「后置未做」却升 0.5 tip
+
+**Camera** / **PerspectiveCamera** / **OrthographicCamera**：
+视图与投影；透视支持物理曝光；核内 Orbit/Turntable 控制器可程序驱动。
+_Avoid_：把 UI 屏幕坐标当世界相机；只有 lookAt 透视却声称完整相机
+
+**Animation** / **AnimationPlayer**：
+节点 TRS 关键帧、蒙皮、Morph 的描述与播放。
+_Avoid_：只导入 bind pose 却声称动画完成；把整模顶点缓存旁路当蒙皮主路径
 
 **Engine**：
-引擎级资源与渲染服务的门面（不拥有操作系统窗口）；**拥有帧循环**（`start`/`stop`），经可替换的 **FramePump** 要帧。**粒度：一 Surface（一窗口面）一 Engine**，由对应 UI 层创建/销毁。
-_Avoid_：App；Kuikly Pager；与 `kmp-wgpu` `Device` 混名；把主循环焊死无法覆盖；进程单例 Engine 当本波默认
+引擎级资源与渲染服务的门面（不拥有操作系统窗口）；**拥有帧循环**（`start`/`stop`），经可替换的 **FramePump** 要帧。**粒度：一 Surface 一 Engine**。
+_Avoid_：App；Kuikly Pager；与 `kmp-wgpu` `Device` 混名；进程单例 Engine 当默认
 
 **FramePump**：
-引擎要帧的 **vsync/时钟源**；接口形如 `schedule(onFrame: (dt) -> Unit)`（示意）。**默认**：common 固定步长定时器（约 16ms）；宿主可覆盖成真 vsync。**仍由引擎**在回调里调 Renderer。
-_Avoid_：宿主覆盖后自己调 `renderToSurface` 当官方路径；引擎内再实现一套 Choreographer 等与 UI 层重复；无默认泵；`start()` 强制无泵即失败（已选有默认）
+引擎要帧的 vsync/时钟源；默认固定步长；宿主可覆盖成真 vsync。
+_Avoid_：宿主覆盖后自己调 `renderToSurface` 当官方路径
 
 **FramePerfSample**：
-引擎对一窗采样（约 1s）的性能成绩单：`fps`（成功提交帧率）、`frameMs`（提交段 CPU 墙钟均值）、`drawCalls`、三角形近似（后两者为窗内最后一次成功提交快照）。
-_Avoid_：把 `frameMs` 当成 GPU 完成时间或简单的 `1000/fps`；把系统整窗 FrameMetrics 误当成引擎提交成本
+约 1s 一窗成绩单：`fps`、`frameMs`（CPU 提交墙钟）、**`gpuMs`（0.5）**、`drawCalls`、三角形近似等。
+_Avoid_：把 `frameMs` 当成 GPU 完成时间；无人听仍默认强记账
 
-**perfListener**：
-引擎上可选的 FramePerf 接收方；**仅当非空时**引擎才统计并约 1s 推送一次 `FramePerfSample`。
-_Avoid_：UI 层绕过引擎自算官方 FPS；无人听仍默认记账；本波提供拉取历史当官方路径
+**DRS**：
+动态分辨率：掉帧时可降内部渲染分辨率再呈到 Surface。
+_Avoid_：只调灯/减模却无分辨率杠杆却声称可降配完成
+
+**Pick** / **raycast**：
+视口坐标 → 射线命中（节点等）；不依赖物理引擎。
+_Avoid_：把拾取推给业务自算当官方路径
+
+**PostProcess**：
+HDR 中间缓冲上的 tone map / AA / bloom / 基础调色（可关）。
+_Avoid_：LDR 直出冒充完整成片；无开关的死绑特效
 
 **Renderer**：
-把 Scene + Camera 编成对 **EngineSurface** 的 GPU 提交；首发经 wgpu 细 API（不包 ModelPass）。由 Engine/帧泵驱动调用。
-_Avoid_：Scene.tick 内藏 Present；ModelPass；FullscreenPass 主路径；公开签名吃 `GpuSurface` / `Device` / `TextureView`
+把 Scene + Camera 编成对 **EngineSurface** 的 GPU 提交（含影、透明排序、后处理调度）；经 wgpu 细 API。
+_Avoid_：ModelPass / FullscreenPass 主路径糖；公开签名吃 wgpu Device/TextureView
 
 **离屏渲染（公开）**：
-**0.4** 起主路径为 **`suspend` `renderOffscreen` → `EngineImage`**（`rgbaBytes` 有像素）；**不**在公开签名暴露 wgpu `Device`/`TextureView`。
-_Avoid_：稳定公开 `Renderer.render(Device, TextureView, …)`；把空 `rgbaBytes` 当成功出图；把阻塞 UI 当唯一契约
+`suspend renderOffscreen` → `EngineImage`（有像素）。
+_Avoid_：空 `rgbaBytes` 当成功；公开 wgpu 类型
 
 **UI 层 / 宿主**：
-引擎之上的窗口与（可选）自定义 FramePump；本核 **不含** 任一 UI 框架依赖。UI 层 **不** 直接依赖 wgpu；交付 OS 面/句柄，并可覆盖内泵。
-_Avoid_：把 Kuikly / Compose 写进引擎核；Engine 即 App；UI 层 `api` 透出 `GpuSurface`
+引擎之上的窗口与 FramePump；本核零 UI 框架依赖。
+_Avoid_：把 Kuikly 写进引擎核
 
-**EngineSurface**：
-引擎对 UI 层的可画目标（公开类型）；由 `EngineSurfaces.create(平台 View/句柄, w, h)`（expect/actual）创建。
-_Avoid_：`GpuSurface`；UI 层自己调 `*Surfaces.create`；业务 import wgpu
-
-**EngineSurfaces**：
-引擎侧建面工厂（expect/actual）；把各端 OS 面收成 `EngineSurface`。actual 内才碰图形后端。
-_Avoid_：把工厂放在 KuiklyScene3d / 各 UI 仓；公开返回 `GpuSurface`
-
-**GpuSurface（实现细节 · 0.1 遗留）**：
-0.1 宿主注入类型；**0.2** 起收进后端私有（ADR 0004），不再作公开契约。
-_Avoid_：新公开 API 继续扩 `GpuSurface`
+**EngineSurface** / **EngineSurfaces**：
+引擎对 UI 层的可画目标与建面工厂。
+_Avoid_：`GpuSurface`；业务 import wgpu
 
 **图形后端**：
-引擎 GPU 实现可替换；**首发** `kmp-wgpu`（本波 **单 artifact** 内 `implementation`，不拆 `-wgpu` 包）；后期可换靠引擎大版本替换实现。公开契约挂引擎类型，不挂某一后端。
-_Avoid_：本波为空的第二后端先拆双包；`api` 透出 `kmp-wgpu*`
+首发 `kmp-wgpu`（`implementation`）；可大版本替换。
+_Avoid_：`api` 透出 `kmp-wgpu*`
 
 **ColorSpace**：
-可配置的色域策略；**默认** PBR 常见约定（色贴 sRGB 采样、光照线性、present 优先 sRGB swap），可强制非 sRGB。
-_Avoid_：与 ModelPass「非 sRGB surface」 silently 混用同一假设
+默认可配置 PBR/sRGB 约定。
+_Avoid_：与非 sRGB surface  silently 混用假设
 
 **World up**：
-世界坐标为 **右手 Y-up**（对齐 glTF / Filament / three 主流行）。
-_Avoid_：Y-down 当世界默认；核内多 up 轴配置（另 ADR）
+右手 Y-up。
+_Avoid_：Y-down 当世界默认
 
-**GltfLoader（缝）**：
-引擎核上的加载扩展点（`loadInto` + `GltfLoadOptions`）；核内可保留 `NoOp`；**真实现**在 artifact `kmp-scene-3d-gltf`。失败抛类型化异常。
-_Avoid_：主核硬依赖解析；静默空场景；把 Holm ModelPass IR 当引擎 Scene
+**GltfLoader**：
+加载扩展点（`loadInto` + `GltfLoadOptions`）；真实现在 **`kmp-scene-3d-gltf`**。
+_Avoid_：主核硬依赖 Draco；静默空场景
 
-**GltfLoadOptions / v1 烘焙扁平**：
-默认把节点世界矩阵烘进顶点，挂单一 `gltf-root`；可跳过名为 `outline` 的描边壳。`bakeWorldTransforms=false` 留给动画波。
-_Avoid_：暗色无贴图启发式丢弃业务玻璃；假装 v1 已支持运行时改子节点 TRS
-
-**kmp-gltf**：
-同仓可独立发布的 **glTF→IR** 模块；硬依赖 `kmp-draco`；含 `GltfImageDecoder`；**不依赖**引擎 `Scene`/`Node`。
-_Avoid_：holm-gltf；把 IR 常驻当成每帧渲染输入；在主核里解析 glb
-
-**Gltf IR**：
-`kmp-gltf` 的中间资产表示（网格/材质/节点/图等）；经桥转为 `Scene` 后可丢弃。
-_Avoid_：EngineSurface；wgpu Buffer；Holm Content
+**GltfLoadOptions**：
+**0.5** 默认保留场景图；`bakeWorldTransforms` 为 opt-in；`skipOutlineMaterials` 为业务开关。
+_Avoid_：默认烘焙扁平；假装烘焙模式下可改子节点 TRS
 
 **kmp-scene-3d-gltf**：
-桥 artifact：`IrGltfLoader` 实现 `GltfLoader`（IR→`Scene`；缺切线生成；v1 烘焙扁平）。
-_Avoid_：把桥焊进主 `kmp-scene-3d` 坐标
+唯一对外 glTF Maven artifact：解析（含 Draco）+ IR + `GltfLoader` 桥 → `Scene`；吃 KTX2/`KHR_texture_basisu`（0.5）。
+_Avoid_：再单独发 `kmp-gltf` 坐标（过渡 deprecated 除外）；焊进主核；holm-gltf
 
-**GpuResourceCache**（实现概念）：
-Renderer/Engine 侧跨帧 GPU 对象复用与 dirty 上传策略（0.4 起为正式路径）。
-_Avoid_：每帧 create/destroy 全套 buffer/pipeline 当产品行为
+**Gltf IR**：
+包内中间资产表示；转为 `Scene` 后可丢弃。
+_Avoid_：当每帧渲染输入；当 Holm Content
+
+**GpuResourceCache**：
+跨帧 GPU 对象复用与 dirty 上传。
+_Avoid_：每帧全量 create/destroy 当产品行为
 
 **kmp-wgpu**：
-首发图形后端（Kotlin 脸 + Rust/`wgpu`）；仅 `implementation` / 后端模块，不进引擎公开面。
-_Avoid_：本仓再引 C++；引擎核下沉成第二套 native 场景图；后端不可换
+首发图形后端；仅 implementation。
+_Avoid_：本仓再引 C++；第二套 native 场景图

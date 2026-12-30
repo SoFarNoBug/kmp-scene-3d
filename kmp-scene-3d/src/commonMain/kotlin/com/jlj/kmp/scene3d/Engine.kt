@@ -41,9 +41,20 @@ class Engine(
     private var _perfCpuMsSum: Float = 0f
     private var _perfLastDrawCalls: Int = 0
     private var _perfLastTris: Int = 0
+    private var _perfLastGpuMs: Float = Float.NaN
 
     /** Present 失败回调；UI 层可接到 onError。 */
     var onRenderError: ((Throwable) -> Unit)? = null
+
+    /** 动态分辨率（ADR 0007）。 */
+    val dynamicResolution: DynamicResolutionSettings = DynamicResolutionSettings()
+
+    /** 可选动画播放器；非空时每帧 tick。 */
+    var animationPlayer: AnimationPlayer? = null
+
+    /** 上一成功提交的 GPU ms（Query 不可用则为 NaN）。 */
+    var lastGpuMs: Float = Float.NaN
+        internal set
 
     /**
      * 可选 FramePerf 接收方（ADR 0005）。非空时约 1s 推送一次；置空则停止统计。
@@ -94,19 +105,37 @@ class Engine(
         _surface?.configure(width, height)
     }
 
+    /**
+     * 视口拾取（ADR 0007）。坐标相对 Surface 左上像素。
+     */
+    fun pick(viewportX: Float, viewportY: Float): PickHit? {
+        val surface = _surface ?: return null
+        val scene = _scene ?: return null
+        val camera = _camera ?: return null
+        if (surface.width <= 0 || surface.height <= 0) return null
+        val ray = Picker.screenRay(
+            camera, viewportX, viewportY,
+            surface.width.toFloat(), surface.height.toFloat(),
+        )
+        return Picker.pickClosest(scene, ray)
+    }
+
     fun start() {
         // 可重入：宿主 FramePump 若曾自行停表，仍需重新 arm。
         _running = true
-        _framePump.start { _ ->
+        _framePump.start { dt ->
             if (!_running) return@start
             val surface = _surface ?: return@start
             val scene = _scene ?: return@start
             val camera = _camera ?: return@start
             if (surface.width <= 0 || surface.height <= 0) return@start
+            animationPlayer?.tick(dt)
+            renderer.renderScale = dynamicResolution.scale
             val listen = _perfListener
             if (listen == null) {
                 runCatching {
                     renderer.renderToSurface(scene, camera, surface)
+                    lastGpuMs = renderer.lastGpuMs
                 }.onFailure { t ->
                     onRenderError?.invoke(t)
                 }
@@ -115,6 +144,7 @@ class Engine(
             val mark = TimeSource.Monotonic.markNow()
             val ok = runCatching {
                 renderer.renderToSurface(scene, camera, surface)
+                lastGpuMs = renderer.lastGpuMs
             }
             val cpuMs = mark.elapsedNow().inWholeNanoseconds / 1_000_000f
             ok.onFailure { t ->
@@ -237,6 +267,7 @@ class Engine(
         _perfCpuMsSum = 0f
         _perfLastDrawCalls = 0
         _perfLastTris = 0
+        _perfLastGpuMs = Float.NaN
     }
 
     private fun notePerfSuccess(cpuMs: Float, listener: FramePerfListener) {
@@ -248,24 +279,28 @@ class Engine(
             _perfCpuMsSum = cpuMs
             _perfLastDrawCalls = renderer.lastDrawCalls
             _perfLastTris = renderer.lastTriangleApprox
+            _perfLastGpuMs = lastGpuMs
             return
         }
         _perfSubmitted += 1
         _perfCpuMsSum += cpuMs
         _perfLastDrawCalls = renderer.lastDrawCalls
         _perfLastTris = renderer.lastTriangleApprox
+        _perfLastGpuMs = lastGpuMs
         val elapsedMs = windowMark.elapsedNow().inWholeMilliseconds
         if (elapsedMs < PERF_WINDOW_MS) return
         val submitted = _perfSubmitted
         if (submitted > 0) {
             val fps = submitted * 1000f / elapsedMs.toFloat()
             val frameMs = _perfCpuMsSum / submitted
+            dynamicResolution.adapt(frameMs)
             listener.onSample(
                 FramePerfSample(
                     fps = fps,
                     frameMs = frameMs,
                     drawCalls = _perfLastDrawCalls,
                     triangleApprox = _perfLastTris,
+                    gpuMs = _perfLastGpuMs,
                 ),
             )
         }
@@ -274,6 +309,7 @@ class Engine(
         _perfCpuMsSum = 0f
         _perfLastDrawCalls = 0
         _perfLastTris = 0
+        _perfLastGpuMs = Float.NaN
     }
 
     private companion object {

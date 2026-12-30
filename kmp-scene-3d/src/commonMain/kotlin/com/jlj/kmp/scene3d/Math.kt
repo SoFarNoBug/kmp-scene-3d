@@ -5,7 +5,11 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
 
-/** Minimal 3-vector (world space is right-handed Y-up). */
+/**
+ * @CreateDate: 2026/12/28
+ * @Author: sofarnobug
+ * @Description: 三维向量；世界空间为右手 Y-up。
+ */
 data class Vec3(val x: Float = 0f, val y: Float = 0f, val z: Float = 0f) {
     operator fun plus(o: Vec3): Vec3 = Vec3(x + o.x, y + o.y, z + o.z)
     operator fun minus(o: Vec3): Vec3 = Vec3(x - o.x, y - o.y, z - o.z)
@@ -34,8 +38,9 @@ data class Vec3(val x: Float = 0f, val y: Float = 0f, val z: Float = 0f) {
 }
 
 /**
- * Column-major 4×4 matrix (WebGPU / glTF style).
- * Stored as 16 floats: column0..column3.
+ * @CreateDate: 2026/12/28
+ * @Author: sofarnobug
+ * @Description: 列主序 4×4 矩阵（WebGPU / glTF 风格）；16 float，列 0…列 3。
  */
 class Mat4(val m: FloatArray = identityArray()) {
     init {
@@ -91,12 +96,12 @@ class Mat4(val m: FloatArray = identityArray()) {
             return Mat4(out)
         }
 
-        /** XYZ Euler radians → rotation matrix (Y-up). */
+        /** XYZ 欧拉角（弧度）→ 旋转矩阵（Y-up）。 */
         fun rotationEulerYxz(rx: Float, ry: Float, rz: Float): Mat4 {
             val cx = cos(rx); val sx = sin(rx)
             val cy = cos(ry); val sy = sin(ry)
             val cz = cos(rz); val sz = sin(rz)
-            // R = Rz * Ry * Rx (column-major)
+            // R = Rz * Ry * Rx（列主序）
             val out = identityArray()
             out[0] = cy * cz
             out[1] = cy * sz
@@ -122,7 +127,7 @@ class Mat4(val m: FloatArray = identityArray()) {
             val s = f.cross(up.normalized()).normalized()
             val u = s.cross(f)
             val out = identityArray()
-            // Column-major: columns are s, u, -f
+            // 列主序：列为 s、u、-f
             out[0] = s.x; out[1] = s.y; out[2] = s.z
             out[4] = u.x; out[5] = u.y; out[6] = u.z
             out[8] = -f.x; out[9] = -f.y; out[10] = -f.z
@@ -132,7 +137,7 @@ class Mat4(val m: FloatArray = identityArray()) {
             return Mat4(out)
         }
 
-        /** Perspective projection; [fovyRadians] vertical FOV; clip Z in [0,1] (WebGPU). */
+        /** 透视投影；[fovyRadians] 为垂直 FOV；裁剪 Z∈[0,1]（WebGPU）。 */
         fun perspective(fovyRadians: Float, aspect: Float, near: Float, far: Float): Mat4 {
             require(aspect > 0f && near > 0f && far > near)
             val f = 1f / tan(fovyRadians * 0.5f)
@@ -142,6 +147,27 @@ class Mat4(val m: FloatArray = identityArray()) {
             out[10] = far / (near - far)
             out[11] = -1f
             out[14] = (far * near) / (near - far)
+            return Mat4(out)
+        }
+
+        /** 正交投影；裁剪 Z∈[0,1]（WebGPU）。 */
+        fun ortho(
+            left: Float,
+            right: Float,
+            bottom: Float,
+            top: Float,
+            near: Float,
+            far: Float,
+        ): Mat4 {
+            require(right != left && top != bottom && far != near)
+            val out = FloatArray(16)
+            out[0] = 2f / (right - left)
+            out[5] = 2f / (top - bottom)
+            out[10] = 1f / (near - far)
+            out[12] = -(right + left) / (right - left)
+            out[13] = -(top + bottom) / (top - bottom)
+            out[14] = near / (near - far)
+            out[15] = 1f
             return Mat4(out)
         }
 

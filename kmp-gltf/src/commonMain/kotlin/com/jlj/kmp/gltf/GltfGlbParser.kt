@@ -109,6 +109,17 @@ internal object GltfGlbParser {
             }
             val baseTex = pbr?.obj("baseColorTexture")?.int("index", -1) ?: -1
             val normalTex = mat.obj("normalTexture")?.int("index", -1) ?: -1
+            val mrTex = pbr?.obj("metallicRoughnessTexture")?.int("index", -1) ?: -1
+            val occTex = mat.obj("occlusionTexture")?.int("index", -1) ?: -1
+            val emiTex = mat.obj("emissiveTexture")?.int("index", -1) ?: -1
+            val emi = floatArrayOf(0f, 0f, 0f)
+            val ef = mat.values("emissiveFactor")
+            if (ef.size >= 3) {
+                emi[0] = ef[0].asFloat(0f)
+                emi[1] = ef[1].asFloat(0f)
+                emi[2] = ef[2].asFloat(0f)
+            }
+            val alphaMode = mat.str("alphaMode", "OPAQUE").uppercase()
             GltfMaterial(
                 name = mat.str("name", "material$mi"),
                 baseColorFactor = factor,
@@ -116,6 +127,15 @@ internal object GltfGlbParser {
                 roughness = pbr?.number("roughnessFactor", 1f) ?: 1f,
                 baseColorImage = if (baseTex >= 0) textureSource(baseTex) else -1,
                 normalImage = if (normalTex >= 0) textureSource(normalTex) else -1,
+                metallicRoughnessImage = if (mrTex >= 0) textureSource(mrTex) else -1,
+                occlusionImage = if (occTex >= 0) textureSource(occTex) else -1,
+                emissiveFactor = emi,
+                emissiveImage = if (emiTex >= 0) textureSource(emiTex) else -1,
+                alphaMode = when (alphaMode) {
+                    "MASK", "BLEND" -> alphaMode
+                    else -> "OPAQUE"
+                },
+                alphaCutoff = mat.number("alphaCutoff", 0.5f),
                 doubleSided = mat.bool("doubleSided", false),
             )
         }
@@ -180,6 +200,18 @@ internal object GltfGlbParser {
                 }
                 if (!hadNormals) computeFlatNormals(positions, indices, normals)
                 val matIndex = prim.int("material", -1)
+                val jointAcc = attrs.int("JOINTS_0", -1)
+                val weightAcc = attrs.int("WEIGHTS_0", -1)
+                val joints = if (jointAcc >= 0) {
+                    readFloatAccessor(accessors, bufferViews, bin, jointAcc, 4)
+                } else {
+                    null
+                }
+                val weights = if (weightAcc >= 0) {
+                    readFloatAccessor(accessors, bufferViews, bin, weightAcc, 4)
+                } else {
+                    null
+                }
                 GltfPrimitive(
                     positions = positions,
                     normals = normals,
@@ -187,6 +219,8 @@ internal object GltfGlbParser {
                     tangents = tangents,
                     indices = indices,
                     material = matIndex,
+                    joints = joints,
+                    weights = weights,
                 )
             }
             if (primitives.isEmpty()) {
@@ -206,7 +240,62 @@ internal object GltfGlbParser {
                 children = node.ints("children"),
                 mesh = node.int("mesh", -1),
                 matrix = nodeMatrix(node).a.copyOf(),
+                skin = node.int("skin", -1),
             )
+        }
+
+        val skinsJson = root.arr("skins")
+        val skins = skinsJson.mapIndexed { si, skin ->
+            val jointIdx = skin.ints("joints")
+            val ibmAcc = skin.int("inverseBindMatrices", -1)
+            val ibm = if (ibmAcc >= 0) {
+                readFloatAccessor(accessors, bufferViews, bin, ibmAcc, 16)
+            } else {
+                FloatArray(jointIdx.size * 16).also { arr ->
+                    for (j in jointIdx.indices) {
+                        val o = j * 16
+                        arr[o] = 1f; arr[o + 5] = 1f; arr[o + 10] = 1f; arr[o + 15] = 1f
+                    }
+                }
+            }
+            GltfSkin(
+                name = skin.str("name", "skin$si"),
+                joints = jointIdx,
+                inverseBindMatrices = ibm,
+                skeleton = skin.int("skeleton", -1),
+            )
+        }
+
+        val animsJson = root.arr("animations")
+        val animations = animsJson.mapIndexed { ai, anim ->
+            val samplers = anim.arr("samplers")
+            val channels = anim.arr("channels").mapNotNull { ch ->
+                val samplerIdx = ch.int("sampler", -1)
+                val target = ch.obj("target") ?: return@mapNotNull null
+                val node = target.int("node", -1)
+                val path = target.str("path", "")
+                if (samplerIdx < 0 || samplerIdx >= samplers.size || node < 0 || path.isBlank()) {
+                    return@mapNotNull null
+                }
+                val samp = samplers[samplerIdx]
+                val inputAcc = samp.int("input", -1)
+                val outputAcc = samp.int("output", -1)
+                if (inputAcc < 0 || outputAcc < 0) return@mapNotNull null
+                val comps = when (path) {
+                    "translation", "scale" -> 3
+                    "rotation" -> 4
+                    "weights" -> 1
+                    else -> return@mapNotNull null
+                }
+                GltfAnimChannel(
+                    node = node,
+                    path = path,
+                    times = readFloatAccessor(accessors, bufferViews, bin, inputAcc, 1),
+                    values = readFloatAccessor(accessors, bufferViews, bin, outputAcc, comps),
+                    interpolation = samp.str("interpolation", "LINEAR"),
+                )
+            }
+            GltfAnimation(name = anim.str("name", "anim$ai"), channels = channels)
         }
 
         val scenes = if (scenesJson.isEmpty()) {
@@ -228,6 +317,8 @@ internal object GltfGlbParser {
             meshes = meshes,
             materials = materials,
             images = images,
+            skins = skins,
+            animations = animations,
         )
     }
 

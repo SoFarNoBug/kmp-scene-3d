@@ -1,10 +1,15 @@
 package com.jlj.kmp.scene3d.gltf
 
+import com.jlj.kmp.gltf.GltfAnimChannel
+import com.jlj.kmp.gltf.GltfAnimation
 import com.jlj.kmp.gltf.GltfDocument
 import com.jlj.kmp.gltf.GltfException
 import com.jlj.kmp.gltf.GltfImage
 import com.jlj.kmp.gltf.GltfMaterial
 import com.jlj.kmp.gltf.GltfPrimitive
+import com.jlj.kmp.scene3d.AlphaMode
+import com.jlj.kmp.scene3d.Animation
+import com.jlj.kmp.scene3d.AnimationChannel
 import com.jlj.kmp.scene3d.GltfLoadException
 import com.jlj.kmp.scene3d.GltfLoadOptions
 import com.jlj.kmp.scene3d.GltfLoader
@@ -13,6 +18,7 @@ import com.jlj.kmp.scene3d.Mesh
 import com.jlj.kmp.scene3d.Node
 import com.jlj.kmp.scene3d.PhysicallyBasedMaterial
 import com.jlj.kmp.scene3d.Scene
+import com.jlj.kmp.scene3d.Skin
 import com.jlj.kmp.scene3d.Vec3
 import kotlin.math.sqrt
 
@@ -46,64 +52,151 @@ class IrGltfLoader : GltfLoader {
         doc: GltfDocument,
         options: GltfLoadOptions = GltfLoadOptions(),
     ) {
-        if (!options.bakeWorldTransforms) {
-            throw GltfLoadException(
-                "GltfLoadOptions.bakeWorldTransforms=false is not supported in v1 " +
-                    "(scene-graph path reserved for animation wave)",
-            )
-        }
         if (doc.scenes.isEmpty()) throw GltfLoadException("document has no scenes")
         val sceneIndex = doc.defaultScene.coerceIn(0, doc.scenes.lastIndex)
         val materials = doc.materials.map { toPbr(it, doc.images) }
+        if (options.bakeWorldTransforms) {
+            appendBaked(scene, doc, sceneIndex, materials, options)
+        } else {
+            appendSceneGraph(scene, doc, sceneIndex, materials, options)
+        }
+    }
+
+    /** 将 IR 动画转为引擎 [Animation] 列表（按节点名绑定）。 */
+    fun loadAnimations(doc: GltfDocument): List<Animation> =
+        doc.animations.map { ga -> toAnimation(doc, ga) }
+
+    private fun resolveSkin(doc: GltfDocument, skinIndex: Int): Skin? {
+        if (skinIndex < 0 || skinIndex >= doc.skins.size) return null
+        val gs = doc.skins[skinIndex]
+        val names = gs.joints.map { ji ->
+            doc.nodes.getOrNull(ji)?.name?.ifBlank { "joint$ji" } ?: "joint$ji"
+        }
+        return Skin(jointNames = names, inverseBindMatrices = gs.inverseBindMatrices.copyOf())
+    }
+
+    private fun toAnimation(doc: GltfDocument, ga: GltfAnimation): Animation {
+        val channels = ga.channels.mapNotNull { ch -> toAnimChannel(doc, ch) }
+        var duration = 0f
+        for (c in ga.channels) {
+            val last = c.times.lastOrNull() ?: continue
+            if (last > duration) duration = last
+        }
+        return Animation(name = ga.name, durationSeconds = duration, channels = channels)
+    }
+
+    private fun toAnimChannel(doc: GltfDocument, ch: GltfAnimChannel): AnimationChannel? {
+        val nodeName = doc.nodes.getOrNull(ch.node)?.name?.ifBlank { "node${ch.node}" } ?: return null
+        return when (ch.path) {
+            "translation" -> AnimationChannel.Translation(nodeName, ch.times.copyOf(), ch.values.copyOf())
+            "rotation" -> AnimationChannel.Rotation(nodeName, ch.times.copyOf(), ch.values.copyOf())
+            "scale" -> AnimationChannel.Scale(nodeName, ch.times.copyOf(), ch.values.copyOf())
+            "weights" -> {
+                val frames = ch.times.size.coerceAtLeast(1)
+                val weightCount = (ch.values.size / frames).coerceAtLeast(1)
+                AnimationChannel.MorphWeights(nodeName, ch.times.copyOf(), ch.values.copyOf(), weightCount)
+            }
+            else -> null
+        }
+    }
+
+    /** ADR 0007 默认：保留节点局部矩阵与层次。 */
+    private fun appendSceneGraph(
+        scene: Scene,
+        doc: GltfDocument,
+        sceneIndex: Int,
+        materials: List<PhysicallyBasedMaterial>,
+        options: GltfLoadOptions,
+    ) {
+        val visiting = HashSet<Int>()
+        var meshCount = 0
+
+        fun build(index: Int): Node {
+            if (index in visiting) throw GltfLoadException("node cycle involving index=$index")
+            if (index < 0 || index >= doc.nodes.size) throw GltfLoadException("node index OOB: $index")
+            visiting.add(index)
+            try {
+                val gn = doc.nodes[index]
+                val node = Node(
+                    name = gn.name.ifBlank { "node$index" },
+                    localTransform = Mat4(gn.matrix.copyOf()),
+                )
+                if (gn.mesh >= 0) {
+                    if (gn.mesh >= doc.meshes.size) throw GltfLoadException("mesh index OOB: ${gn.mesh}")
+                    val gMesh = doc.meshes[gn.mesh]
+                    val skin = resolveSkin(doc, gn.skin)
+                    for ((pi, prim) in gMesh.primitives.withIndex()) {
+                        val srcMat = doc.materials.getOrNull(prim.material)
+                        if (options.skipOutlineMaterials && srcMat != null && isOutlineMaterial(srcMat)) {
+                            continue
+                        }
+                        val mat = materials.getOrElse(prim.material) { PhysicallyBasedMaterial() }
+                        val child = Node(
+                            name = "${gn.name}/${gMesh.name}#$pi",
+                            localTransform = Mat4.identity(),
+                            mesh = toMeshLocal(prim),
+                            material = mat,
+                            skin = skin,
+                        )
+                        node.addChild(child)
+                        meshCount++
+                    }
+                }
+                for (c in gn.children) {
+                    node.addChild(build(c))
+                }
+                return node
+            } finally {
+                visiting.remove(index)
+            }
+        }
+
+        val roots = ArrayList<Node>()
+        for (rootIdx in doc.scenes[sceneIndex].nodes) {
+            roots += build(rootIdx)
+        }
+        if (meshCount == 0) throw GltfLoadException("document produced no mesh nodes")
+        val wrap = Node(name = "gltf-root", localTransform = Mat4.identity())
+        for (r in roots) wrap.addChild(r)
+        scene.addNode(wrap)
+    }
+
+    private fun appendBaked(
+        scene: Scene,
+        doc: GltfDocument,
+        sceneIndex: Int,
+        materials: List<PhysicallyBasedMaterial>,
+        options: GltfLoadOptions,
+    ) {
         val visiting = HashSet<Int>()
         val bakedNodes = ArrayList<Node>()
 
         fun walk(index: Int, parentWorld: Mat4) {
-            if (index in visiting) {
-                throw GltfLoadException("node cycle involving index=$index")
-            }
-            if (index < 0 || index >= doc.nodes.size) {
-                throw GltfLoadException("node index OOB: $index")
-            }
+            if (index in visiting) throw GltfLoadException("node cycle involving index=$index")
+            if (index < 0 || index >= doc.nodes.size) throw GltfLoadException("node index OOB: $index")
             visiting.add(index)
             try {
                 val gn = doc.nodes[index]
                 val local = Mat4(gn.matrix.copyOf())
                 val world = parentWorld.multiply(local)
                 if (gn.mesh >= 0) {
-                    if (gn.mesh >= doc.meshes.size) {
-                        throw GltfLoadException("mesh index OOB: ${gn.mesh}")
-                    }
+                    if (gn.mesh >= doc.meshes.size) throw GltfLoadException("mesh index OOB: ${gn.mesh}")
                     val gMesh = doc.meshes[gn.mesh]
                     for ((pi, prim) in gMesh.primitives.withIndex()) {
-                        val srcMat = if (prim.material in doc.materials.indices) {
-                            doc.materials[prim.material]
-                        } else {
-                            null
-                        }
-                        if (options.skipOutlineMaterials &&
-                            srcMat != null &&
-                            isOutlineMaterial(srcMat)
-                        ) {
+                        val srcMat = doc.materials.getOrNull(prim.material)
+                        if (options.skipOutlineMaterials && srcMat != null && isOutlineMaterial(srcMat)) {
                             continue
                         }
-                        val mat = if (prim.material in materials.indices) {
-                            materials[prim.material]
-                        } else {
-                            PhysicallyBasedMaterial()
-                        }
-                        val mesh = toMeshBaked(prim, world)
+                        val mat = materials.getOrElse(prim.material) { PhysicallyBasedMaterial() }
                         bakedNodes += Node(
                             name = "${gn.name}/${gMesh.name}#$pi",
                             localTransform = Mat4.identity(),
-                            mesh = mesh,
+                            mesh = toMeshBaked(prim, world),
                             material = mat,
                         )
                     }
                 }
-                for (c in gn.children) {
-                    walk(c, world)
-                }
+                for (c in gn.children) walk(c, world)
             } finally {
                 visiting.remove(index)
             }
@@ -112,9 +205,7 @@ class IrGltfLoader : GltfLoader {
         for (rootIdx in doc.scenes[sceneIndex].nodes) {
             walk(rootIdx, Mat4.identity())
         }
-        if (bakedNodes.isEmpty()) {
-            throw GltfLoadException("document produced no mesh nodes")
-        }
+        if (bakedNodes.isEmpty()) throw GltfLoadException("document produced no mesh nodes")
 
         val center = aabbCenter(bakedNodes)
         if (center != null) {
@@ -124,15 +215,9 @@ class IrGltfLoader : GltfLoader {
         }
         val root = Node(
             name = "gltf-root",
-            localTransform = if (center != null) {
-                Mat4.translation(center)
-            } else {
-                Mat4.identity()
-            },
+            localTransform = if (center != null) Mat4.translation(center) else Mat4.identity(),
         )
-        for (n in bakedNodes) {
-            root.addChild(n)
-        }
+        for (n in bakedNodes) root.addChild(n)
         scene.addNode(root)
     }
 
@@ -147,21 +232,86 @@ class IrGltfLoader : GltfLoader {
             baseColorFactor = mat.baseColorFactor.copyOf(4),
             metallic = mat.metallic,
             roughness = mat.roughness,
+            emissiveFactor = mat.emissiveFactor.copyOf(3),
+            alphaMode = when (mat.alphaMode.uppercase()) {
+                "MASK" -> AlphaMode.MASK
+                "BLEND" -> AlphaMode.BLEND
+                else -> AlphaMode.OPAQUE
+            },
+            alphaCutoff = mat.alphaCutoff,
             doubleSided = mat.doubleSided,
         )
-        if (mat.baseColorImage in images.indices) {
-            val img = images[mat.baseColorImage]
-            pbr.baseColorTextureBytes = img.rgba
-            pbr.baseColorTextureWidth = img.width
-            pbr.baseColorTextureHeight = img.height
+        fun applyTex(idx: Int, set: (GltfImage) -> Unit) {
+            if (idx in images.indices) set(images[idx])
         }
-        if (mat.normalImage in images.indices) {
-            val img = images[mat.normalImage]
-            pbr.normalTextureBytes = img.rgba
-            pbr.normalTextureWidth = img.width
-            pbr.normalTextureHeight = img.height
+        applyTex(mat.baseColorImage) {
+            pbr.baseColorTextureBytes = it.rgba
+            pbr.baseColorTextureWidth = it.width
+            pbr.baseColorTextureHeight = it.height
+        }
+        applyTex(mat.normalImage) {
+            pbr.normalTextureBytes = it.rgba
+            pbr.normalTextureWidth = it.width
+            pbr.normalTextureHeight = it.height
+        }
+        applyTex(mat.metallicRoughnessImage) {
+            pbr.metallicRoughnessTextureBytes = it.rgba
+            pbr.metallicRoughnessTextureWidth = it.width
+            pbr.metallicRoughnessTextureHeight = it.height
+        }
+        applyTex(mat.occlusionImage) {
+            pbr.occlusionTextureBytes = it.rgba
+            pbr.occlusionTextureWidth = it.width
+            pbr.occlusionTextureHeight = it.height
+        }
+        applyTex(mat.emissiveImage) {
+            pbr.emissiveTextureBytes = it.rgba
+            pbr.emissiveTextureWidth = it.width
+            pbr.emissiveTextureHeight = it.height
         }
         return pbr
+    }
+
+    /** 局部空间网格（场景图路径）。 */
+    private fun toMeshLocal(prim: GltfPrimitive): Mesh {
+        val vertCount = prim.positions.size / 3
+        if (vertCount < 1) throw GltfLoadException("empty primitive")
+        if (prim.normals.size < vertCount * 3) {
+            throw GltfLoadException("normals shorter than positions")
+        }
+        val uvs = if (prim.uvs.size >= vertCount * 2) prim.uvs else FloatArray(vertCount * 2)
+        val tangents = prim.tangents?.takeIf { it.size >= vertCount * 4 }
+            ?: TangentGen.generate(prim.positions, prim.normals, uvs, prim.indices)
+        val skinned = prim.joints != null && prim.weights != null &&
+            prim.joints!!.size >= vertCount * 4 && prim.weights!!.size >= vertCount * 4
+        val floatsPer = if (skinned) Mesh.FLOATS_PER_SKINNED_VERTEX else Mesh.FLOATS_PER_VERTEX
+        val interleaved = FloatArray(vertCount * floatsPer)
+        var o = 0
+        for (v in 0 until vertCount) {
+            interleaved[o++] = prim.positions[v * 3]
+            interleaved[o++] = prim.positions[v * 3 + 1]
+            interleaved[o++] = prim.positions[v * 3 + 2]
+            interleaved[o++] = prim.normals[v * 3]
+            interleaved[o++] = prim.normals[v * 3 + 1]
+            interleaved[o++] = prim.normals[v * 3 + 2]
+            interleaved[o++] = uvs[v * 2]
+            interleaved[o++] = uvs[v * 2 + 1]
+            interleaved[o++] = tangents[v * 4]
+            interleaved[o++] = tangents[v * 4 + 1]
+            interleaved[o++] = tangents[v * 4 + 2]
+            interleaved[o++] = tangents[v * 4 + 3]
+            if (skinned) {
+                interleaved[o++] = prim.joints!![v * 4]
+                interleaved[o++] = prim.joints!![v * 4 + 1]
+                interleaved[o++] = prim.joints!![v * 4 + 2]
+                interleaved[o++] = prim.joints!![v * 4 + 3]
+                interleaved[o++] = prim.weights!![v * 4]
+                interleaved[o++] = prim.weights!![v * 4 + 1]
+                interleaved[o++] = prim.weights!![v * 4 + 2]
+                interleaved[o++] = prim.weights!![v * 4 + 3]
+            }
+        }
+        return Mesh(interleaved, prim.indices.copyOf(), skinned = skinned)
     }
 
     /** Holm 同款：pos 全矩阵；nrm/tangent 上 3×3 后归一化。 */

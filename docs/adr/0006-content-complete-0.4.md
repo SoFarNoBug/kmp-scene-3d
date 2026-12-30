@@ -6,7 +6,8 @@
 
 Accepted · 2026-12-29  
 版本目标：**0.4**（与 `kuikly-scene-3d` 0.4 同波）。  
-修正 [ADR 0001](0001-independent-thin-engine-core.md) 中「`kmp-gltf` 另仓」落点：改为 **本仓可独立发布模块**（仍不进主核 artifact）。
+修正 [ADR 0001](0001-independent-thin-engine-core.md) 中「`kmp-gltf` 另仓」落点：改为 **本仓可独立发布模块**（仍不进主核 artifact）。  
+**部分被 [ADR 0007](0007-complete-rendering-engine-0.5.md) 修正（0.5）**：默认烘焙扁平 → 默认保留场景图；`kmp-gltf` + `kmp-scene-3d-gltf` 双坐标 → 合并为唯一 `kmp-scene-3d-gltf`；原「本波不做」中的动画/阴影/IBL/半透明/`gpuMs`/DRS/聚光等收进 0.5 验收。
 
 ## Decision
 

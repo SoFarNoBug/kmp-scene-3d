@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased / 0.5.0 — 2026-12-30
+
+完整渲染引擎（ADR 0007）；**GPU 余项主实现已落，未升 tip**（真机/端态见门禁表；H5 Query/Basis 可标 BLOCKED）。
+
+### 已落地
+
+- [BREAKING] `GltfLoadOptions.bakeWorldTransforms` 默认 **false**（保留场景图；扁平为 opt-in）
+- [ADD] 完整 lit 通道：MR/AO/emissive 贴图 + `AlphaMode`；BLEND 按距离排序
+- [ADD] `SpotLight`；`Scene.maxLights` 默认 **32**；`truncatedLights` 可查
+- [ADD] `OrthographicCamera`；`PerspectiveCamera.exposureEv`；核内 `OrbitController` / `TurntableController`
+- [ADD] `ShadowSettings` / `PostProcessSettings` / `Environment.studio()` 公开配置
+- [ADD] **方向光 CSM（≥2）**：depth-only 级联 + group(0) 比较采样 / PCF；`DirectionalLight.castShadows`
+- [ADD] **点光 cube 影 / 聚光 2D 影**：各最多 1；`pointEnabled` / `spotEnabled` + `castShadows` 门控；方向光 CSM 不动
+- [ADD] **HDR Present**：`postProcess.enabled` / `renderScale<1` 时绘到 `RGBA16_FLOAT` 中间 RT → ACES/PBR Neutral tone map blit；DRS 按 `renderScale` 缩中间缓冲
+- [ADD] **IBL**：studio / 自定义 `specularCubeFacesRgba` cube 上传 + FS 反射采样；漫反射保留 `irradianceRgb`
+- [ADD] `Animation` / `AnimationPlayer`（TRS + Morph 采样）；`Skin.updateJointMatrices` + **GPU 蒙皮**（双 pipeline、group(1) joint UBO、阴影 VS 同步）
+- [ADD] **蒙皮 IR**：`GltfSkin` / `GltfAnimation`；`JOINTS_0`/`WEIGHTS_0`；`Mesh.skinned`（20-float）；`IrGltfLoader` 挂 `Node.skin` + `loadAnimations`
+- [ADD] `Picker` / `Engine.pick`；`DynamicResolutionSettings`；视锥粗筛 / `MeshLod` / `MeshInstanceBatch`
+- [ADD] `FramePerfSample.gpuMs`：Present QuerySet + resolve/map；缺 `TIMESTAMP_QUERY` / 失败 → **NaN**（H5 无导出时同）
+- [ADD] `Ktx2BasisDecoder`：无超压缩 RGBA8；**Android** Basis UASTC/ETC1S → `kmp-ktx2-native` JNI；iOS/H5/Ohos 超压缩仍诚实抛错
+- [CHANGE] `kmp-gltf` 默认 **不推中央仓**（`-PpublishDeprecatedKmpGltf=true` 可过渡）；对外主坐标 `kmp-scene-3d-gltf`
+
+### 仍 BLOCKED / 未齐（不升 tip）
+
+- [ ] FXAA / bloom 全开（tone map + grading 已接）
+- [ ] H5 wasm Query → `gpuMs` 有限正数（Android/iOS/Ohos Present 路径已接）
+- [ ] Basis transcoder 非 Android 端（iOS/Ohos/H5）
+- [ ] 真机门禁全绿后再另单升 tip
+
 ## Unreleased / 0.4.0 — 2026-12-29
 
 Content-Complete（ADR 0006）。

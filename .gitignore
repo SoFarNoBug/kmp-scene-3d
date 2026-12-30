@@ -10,3 +10,7 @@ local.properties
 **/.DS_Store
 .kotlin/
 *.har
+
+# .codebuddy hooks 运行态（角色 / 解锁 / 编译证据 / review outbox / 本机关闸开关）
+/.codebuddy/hooks/.state/
+/.codebuddy/hooks/.gate-off

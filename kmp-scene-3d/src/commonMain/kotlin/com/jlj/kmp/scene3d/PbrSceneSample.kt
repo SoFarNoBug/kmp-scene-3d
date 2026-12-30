@@ -16,8 +16,9 @@ import com.jlj.kmp.wgpu.createTexture
 import com.jlj.kmp.wgpu.textureCopyBytesPerRow
 
 /**
- * Offscreen smoke: one lit cuboid with depth via [Renderer.render] on [createDevice].
- * Android/iOS/Ohos: [runSync]; H5: [runAsync].
+ * @CreateDate: 2026/12/28
+ * @Author: sofarnobug
+ * @Description: 离屏冒烟：经 [createDevice] + [Renderer] 画一带深度的受光立方体。Android/iOS/Ohos 用 [runSync]；H5 用 [runAsync]。
  */
 object PbrSceneSample {
     fun runSync(): Result<Unit> {
@@ -59,7 +60,7 @@ object PbrSceneSample {
         }
     }
 
-    /** Build a default lit cuboid scene (for hosts that want to inject their own Device path). */
+    /** 构建默认受光立方体场景（宿主可自行注入 Device 路径时复用）。 */
     fun buildDemoScene(): Pair<Scene, PerspectiveCamera> {
         val scene = Scene(
             ambient = 0.1f,

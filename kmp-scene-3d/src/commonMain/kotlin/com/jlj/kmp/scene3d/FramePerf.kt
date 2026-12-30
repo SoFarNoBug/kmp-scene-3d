@@ -10,6 +10,10 @@ data class FramePerfSample(
     val frameMs: Float,
     val drawCalls: Int,
     val triangleApprox: Int,
+    /**
+     * GPU 完成时间（ms）。依赖 kmp-wgpu QuerySet；不可用时为 NaN（ADR 0007）。
+     */
+    val gpuMs: Float = Float.NaN,
 )
 
 /**

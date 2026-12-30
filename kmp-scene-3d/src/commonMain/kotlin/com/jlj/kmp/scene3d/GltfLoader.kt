@@ -13,12 +13,12 @@ class GltfLoadException(
 /**
  * [IrGltfLoader] 加载选项（ADR 0006 · v1 烘焙扁平）。
  *
- * @param bakeWorldTransforms true（默认）：节点世界矩阵烘进顶点，挂到单一 `gltf-root`。
- *   false 暂不支持（抛 [GltfLoadException]）；保留场景图留给动画波。
- * @param skipOutlineMaterials true（默认）：跳过名为 `outline` 的描边壳（Tokyo 等）。
+ * @param bakeWorldTransforms false（默认，ADR 0007）：保留节点树。
+ *   true：世界矩阵烘进顶点，挂单一 `gltf-root`（静物 opt-in）。
+ * @param skipOutlineMaterials true（默认）：跳过名为 `outline` 的描边壳（业务开关，非透明正解）。
  */
 data class GltfLoadOptions(
-    val bakeWorldTransforms: Boolean = true,
+    val bakeWorldTransforms: Boolean = false,
     val skipOutlineMaterials: Boolean = true,
 )
 
