@@ -1,6 +1,20 @@
 # Changelog
 
-## Unreleased / 0.3.0 — 2026-12-29
+## Unreleased / 0.4.0 — 2026-12-29
+
+Content-Complete（ADR 0006）。
+
+- [ADD] `:kmp-gltf` — GLB→IR；`Draco.mesh.decode`；`GltfImageDecoder`（Android/iOS/JS）；`GltfMinimalGlb`
+- [ADD] `:kmp-scene-3d-gltf` — `IrGltfLoader`（IR→Scene）+ 缺切线生成
+- [ADD] Mesh 12-float（tangent4）；`PointLight`；前向灯列表（默认上限 8）；baseColor/法线贴图
+- [ADD] Renderer 跨帧 GPU 缓存（mesh/texture/pipeline）；`Engine.destroy` → `destroyGpuCache`
+- [ADD] `GltfLoadOptions`（v1 默认烘焙扁平 + 按名跳过 `outline`）；材质 `doubleSided` → UBO
+- [CHANGE] `Engine.renderOffscreen` → **`suspend`**，成功时 `rgbaBytes` 有像素（Breaking vs 0.3 空 bytes）
+- [FIX] Review `tokyo-h5-parity`：outline 启发式收窄；大贴图 H5 降采样/分块上传；无 normal map 不走 TBN
+- [NOTE] 本地 `includeBuild`：`kmp-wgpu` / `kmp-draco`；核仍不依赖 glTF/Draco
+- [NOTE] 真机表：`KuiklyScene3d/docs/reviews/device-check-list/tokyo-h5-parity.md`
+
+## 0.3.0 — 2026-12-29
 
 FramePerf 推送契约（ADR 0005）。
 

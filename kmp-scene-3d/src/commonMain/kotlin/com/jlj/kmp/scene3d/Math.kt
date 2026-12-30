@@ -60,9 +60,11 @@ class Mat4(val m: FloatArray = identityArray()) {
         return Mat4(out)
     }
 
-    /** Upper-left 3×3 as a Mat4 (w column/row identity) — enough for transforming normals when TRS has uniform scale. */
+    /**
+     * 法线矩阵：上 3×3（对齐 Holm transformNormals）。
+     * glTF 加载已把非均匀缩放烘进顶点后，运行时多为旋转/平移；片元里会 normalize。
+     */
     fun normalMatrix(): Mat4 {
-        // For non-uniform scale we'd invert-transpose; MVP uses TRS with mostly uniform scale.
         val out = identityArray()
         out[0] = m[0]; out[1] = m[1]; out[2] = m[2]
         out[4] = m[4]; out[5] = m[5]; out[6] = m[6]

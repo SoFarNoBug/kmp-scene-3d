@@ -1,8 +1,10 @@
 package com.jlj.kmp.scene3d
 
 /**
- * CPU-side mesh: interleaved vertices + indices.
- * Layout: pos3 + nrm3 + uv2 (8 floats / vertex, 32 bytes).
+ * @CreateDate: 2026/12/29
+ * @Author: sofarnobug
+ * @Description: CPU 侧网格：交错顶点 + 索引。
+ * 布局：pos3 + nrm3 + uv2 + tangent4（xyz + w 手性）— 每顶点 12 float（ADR 0006）。
  */
 class Mesh(
     val vertexInterleaved: FloatArray,
@@ -12,56 +14,61 @@ class Mesh(
     val indexCount: Int get() = indices.size
 
     companion object {
-        const val FLOATS_PER_VERTEX: Int = 8
+        const val FLOATS_PER_VERTEX: Int = 12
         const val BYTES_PER_VERTEX: Int = FLOATS_PER_VERTEX * 4
         const val STRIDE_BYTES: Long = BYTES_PER_VERTEX.toLong()
     }
 }
 
-/** Axis-aligned unit cuboid centered at origin (size [width]×[height]×[depth]). */
+/** 原点居中的轴对齐长方体，尺寸 [width]×[height]×[depth]。 */
 object CuboidGeometry {
     fun create(width: Float = 1f, height: Float = 1f, depth: Float = 1f): Mesh {
         val hx = width * 0.5f
         val hy = height * 0.5f
         val hz = depth * 0.5f
-        // 6 faces × 4 verts; pos3 nrm3 uv2
         val v = FloatArray(6 * 4 * Mesh.FLOATS_PER_VERTEX)
         var o = 0
-        fun put(px: Float, py: Float, pz: Float, nx: Float, ny: Float, nz: Float, u: Float, vv: Float) {
+        fun put(
+            px: Float, py: Float, pz: Float,
+            nx: Float, ny: Float, nz: Float,
+            u: Float, vv: Float,
+            tx: Float, ty: Float, tz: Float, tw: Float,
+        ) {
             v[o++] = px; v[o++] = py; v[o++] = pz
             v[o++] = nx; v[o++] = ny; v[o++] = nz
             v[o++] = u; v[o++] = vv
+            v[o++] = tx; v[o++] = ty; v[o++] = tz; v[o++] = tw
         }
-        // +Z
-        put(-hx, -hy, hz, 0f, 0f, 1f, 0f, 0f)
-        put(hx, -hy, hz, 0f, 0f, 1f, 1f, 0f)
-        put(hx, hy, hz, 0f, 0f, 1f, 1f, 1f)
-        put(-hx, hy, hz, 0f, 0f, 1f, 0f, 1f)
-        // -Z
-        put(hx, -hy, -hz, 0f, 0f, -1f, 0f, 0f)
-        put(-hx, -hy, -hz, 0f, 0f, -1f, 1f, 0f)
-        put(-hx, hy, -hz, 0f, 0f, -1f, 1f, 1f)
-        put(hx, hy, -hz, 0f, 0f, -1f, 0f, 1f)
-        // +X
-        put(hx, -hy, hz, 1f, 0f, 0f, 0f, 0f)
-        put(hx, -hy, -hz, 1f, 0f, 0f, 1f, 0f)
-        put(hx, hy, -hz, 1f, 0f, 0f, 1f, 1f)
-        put(hx, hy, hz, 1f, 0f, 0f, 0f, 1f)
-        // -X
-        put(-hx, -hy, -hz, -1f, 0f, 0f, 0f, 0f)
-        put(-hx, -hy, hz, -1f, 0f, 0f, 1f, 0f)
-        put(-hx, hy, hz, -1f, 0f, 0f, 1f, 1f)
-        put(-hx, hy, -hz, -1f, 0f, 0f, 0f, 1f)
-        // +Y
-        put(-hx, hy, hz, 0f, 1f, 0f, 0f, 0f)
-        put(hx, hy, hz, 0f, 1f, 0f, 1f, 0f)
-        put(hx, hy, -hz, 0f, 1f, 0f, 1f, 1f)
-        put(-hx, hy, -hz, 0f, 1f, 0f, 0f, 1f)
-        // -Y
-        put(-hx, -hy, -hz, 0f, -1f, 0f, 0f, 0f)
-        put(hx, -hy, -hz, 0f, -1f, 0f, 1f, 0f)
-        put(hx, -hy, hz, 0f, -1f, 0f, 1f, 1f)
-        put(-hx, -hy, hz, 0f, -1f, 0f, 0f, 1f)
+        // +Z — tangent +X
+        put(-hx, -hy, hz, 0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f)
+        put(hx, -hy, hz, 0f, 0f, 1f, 1f, 0f, 1f, 0f, 0f, 1f)
+        put(hx, hy, hz, 0f, 0f, 1f, 1f, 1f, 1f, 0f, 0f, 1f)
+        put(-hx, hy, hz, 0f, 0f, 1f, 0f, 1f, 1f, 0f, 0f, 1f)
+        // -Z — tangent -X
+        put(hx, -hy, -hz, 0f, 0f, -1f, 0f, 0f, -1f, 0f, 0f, 1f)
+        put(-hx, -hy, -hz, 0f, 0f, -1f, 1f, 0f, -1f, 0f, 0f, 1f)
+        put(-hx, hy, -hz, 0f, 0f, -1f, 1f, 1f, -1f, 0f, 0f, 1f)
+        put(hx, hy, -hz, 0f, 0f, -1f, 0f, 1f, -1f, 0f, 0f, 1f)
+        // +X — tangent -Z
+        put(hx, -hy, hz, 1f, 0f, 0f, 0f, 0f, 0f, 0f, -1f, 1f)
+        put(hx, -hy, -hz, 1f, 0f, 0f, 1f, 0f, 0f, 0f, -1f, 1f)
+        put(hx, hy, -hz, 1f, 0f, 0f, 1f, 1f, 0f, 0f, -1f, 1f)
+        put(hx, hy, hz, 1f, 0f, 0f, 0f, 1f, 0f, 0f, -1f, 1f)
+        // -X — tangent +Z
+        put(-hx, -hy, -hz, -1f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 1f)
+        put(-hx, -hy, hz, -1f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 1f)
+        put(-hx, hy, hz, -1f, 0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f)
+        put(-hx, hy, -hz, -1f, 0f, 0f, 0f, 1f, 0f, 0f, 1f, 1f)
+        // +Y — tangent +X
+        put(-hx, hy, hz, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 1f)
+        put(hx, hy, hz, 0f, 1f, 0f, 1f, 0f, 1f, 0f, 0f, 1f)
+        put(hx, hy, -hz, 0f, 1f, 0f, 1f, 1f, 1f, 0f, 0f, 1f)
+        put(-hx, hy, -hz, 0f, 1f, 0f, 0f, 1f, 1f, 0f, 0f, 1f)
+        // -Y — tangent +X
+        put(-hx, -hy, -hz, 0f, -1f, 0f, 0f, 0f, 1f, 0f, 0f, 1f)
+        put(hx, -hy, -hz, 0f, -1f, 0f, 1f, 0f, 1f, 0f, 0f, 1f)
+        put(hx, -hy, hz, 0f, -1f, 0f, 1f, 1f, 1f, 0f, 0f, 1f)
+        put(-hx, -hy, hz, 0f, -1f, 0f, 0f, 1f, 1f, 0f, 0f, 1f)
 
         val indices = IntArray(6 * 6)
         var ii = 0

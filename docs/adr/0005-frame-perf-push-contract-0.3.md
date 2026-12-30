@@ -19,5 +19,5 @@ Accepted · 2026-12-29
 ## Consequences
 
 - Kuikly 等 UI 层用 `onPerf` 透传 `FramePerfSample`（或等价 map），约 1Hz，禁止每帧打穿声明式 UI。
-- Demo：主页可叠 HUD；压测页（S0 空场 / S1 可切 9·36 立方体）验证数字随负载变化；精美展示与更多场景见 roadmap。
-- **Roadmap（明确后置）**：`gpuMs`（依赖 `kmp-wgpu` Query）；历史拉取；DRS；高面/resize/lifecycle 压测；精美主页；滑条调 N；始终后台统计或独立 `reportPerf` Attr。
+- Demo：主页可叠 HUD；压测页（S0 空场 / S1 可切 9·36 立方体）验证数字随负载变化；精美展示与更多场景见 [roadmap](../roadmap.md)。
+- **Roadmap（明确后置）**：见 [roadmap §5](../roadmap.md#5-后置adr-0005-明确划出) — `gpuMs`（依赖 `kmp-wgpu` Query）；历史拉取；DRS；高面/resize/lifecycle 压测；精美主页；滑条调 N；始终后台统计或独立 `reportPerf` Attr。

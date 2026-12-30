@@ -1,11 +1,21 @@
 package com.jlj.kmp.scene3d
 
+import com.jlj.kmp.wgpu.BufferUsage
+import com.jlj.kmp.wgpu.Extent3D
+import com.jlj.kmp.wgpu.TexelCopyBufferInfo
+import com.jlj.kmp.wgpu.TexelCopyTextureInfo
 import com.jlj.kmp.wgpu.TextureDescriptor
 import com.jlj.kmp.wgpu.TextureFormat
 import com.jlj.kmp.wgpu.TextureUsage
+import com.jlj.kmp.wgpu.createBuffer
+import com.jlj.kmp.wgpu.createCommandEncoder
 import com.jlj.kmp.wgpu.createDevice
 import com.jlj.kmp.wgpu.createTexture
+import com.jlj.kmp.wgpu.textureCopyBytesPerRow
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlin.time.TimeSource
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * @CreateDate: 2026/12/29
@@ -22,6 +32,8 @@ class Engine(
     private var _framePump: FramePump = FixedStepFramePump()
     private var _running: Boolean = false
     private var _defaultPump: FixedStepFramePump? = _framePump as? FixedStepFramePump
+    /** 离屏专用，避免 destroyGpuCache 清掉 Present 缓存。 */
+    private val offscreenRenderer = Renderer()
 
     private var _perfListener: FramePerfListener? = null
     private var _perfWindowMark: TimeSource.Monotonic.ValueTimeMark? = null
@@ -34,7 +46,7 @@ class Engine(
     var onRenderError: ((Throwable) -> Unit)? = null
 
     /**
-     * Opt-in FramePerf 接收方（ADR 0005）。非空时约 1s 推送一次；置空则停止统计。
+     * 可选 FramePerf 接收方（ADR 0005）。非空时约 1s 推送一次；置空则停止统计。
      */
     var perfListener: FramePerfListener?
         get() = _perfListener
@@ -83,9 +95,10 @@ class Engine(
     }
 
     fun start() {
-        if (_running) return
+        // 可重入：宿主 FramePump 若曾自行停表，仍需重新 arm。
         _running = true
         _framePump.start { _ ->
+            if (!_running) return@start
             val surface = _surface ?: return@start
             val scene = _scene ?: return@start
             val camera = _camera ?: return@start
@@ -107,7 +120,7 @@ class Engine(
             ok.onFailure { t ->
                 onRenderError?.invoke(t)
             }.onSuccess {
-                notePerfSuccess(cpuMs, listen)
+                runCatching { notePerfSuccess(cpuMs, listen) }
             }
         }
     }
@@ -120,12 +133,10 @@ class Engine(
     }
 
     /**
-     * Offscreen path without exposing wgpu Device/TextureView.
-     *
-     * MVP：**不**做 GPU readback；[EngineImage.rgbaBytes] 恒为空数组，仅保证尺寸与侧效绘制。
-     * 需要像素时另开 ADR，勿把空 bytes 当成功出图。
+     * 离屏绘制 + GPU readback（ADR 0006）。
+     * 挂起直到像素 map 完成；成功时 [EngineImage.rgbaBytes] 非空。
      */
-    fun renderOffscreen(
+    suspend fun renderOffscreen(
         scene: Scene,
         camera: PerspectiveCamera,
         width: Int,
@@ -143,7 +154,7 @@ class Engine(
                 width = width,
                 height = height,
                 format = TextureFormat.RGBA8_UNORM,
-                usage = TextureUsage.RENDER_ATTACHMENT,
+                usage = TextureUsage.RENDER_ATTACHMENT or TextureUsage.COPY_SRC,
             ),
         )
         val colorView = colorTex.createView()
@@ -156,9 +167,14 @@ class Engine(
             ),
         )
         val depthView = depthTex.createView()
+        val bpr = textureCopyBytesPerRow(width)
+        val staging = device.createBuffer(
+            bpr.toLong() * height,
+            BufferUsage.MAP_READ or BufferUsage.COPY_DST,
+        )
         try {
-            renderer.colorFormat = TextureFormat.RGBA8_UNORM
-            renderer.renderInternal(
+            offscreenRenderer.colorFormat = TextureFormat.RGBA8_UNORM
+            offscreenRenderer.renderInternal(
                 scene = scene,
                 camera = camera,
                 device = device,
@@ -171,19 +187,42 @@ class Engine(
                 clearB = clearB,
                 clearA = clearA,
             )
+            val enc = device.createCommandEncoder()
+            enc.copyTextureToBuffer(
+                TexelCopyTextureInfo(colorTex),
+                TexelCopyBufferInfo(staging, bytesPerRow = bpr),
+                Extent3D(width, height, 1),
+            )
+            device.queue.submit(enc.finish())
+            // staging/device 须活到 map 完成；finally 在 resume 之后跑。
+            val rgba = suspendCancellableCoroutine { cont ->
+                staging.mapReadAsync { result ->
+                    if (!cont.isActive) return@mapReadAsync
+                    result.fold(
+                        onSuccess = { bytes -> cont.resume(bytes) {} },
+                        onFailure = { err ->
+                            if (cont.isActive) cont.resumeWithException(err)
+                        },
+                    )
+                }
+            }
+            return EngineImage(width = width, height = height, rgbaBytes = rgba)
         } finally {
             runCatching { depthView.destroy() }
             runCatching { depthTex.destroy() }
             runCatching { colorView.destroy() }
             runCatching { colorTex.destroy() }
+            runCatching { staging.destroy() }
             runCatching { device.destroy() }
+            offscreenRenderer.destroyGpuCache()
         }
-        return EngineImage(width = width, height = height, rgbaBytes = ByteArray(0))
     }
 
     fun destroy() {
         stop()
         _perfListener = null
+        renderer.destroyGpuCache()
+        offscreenRenderer.destroyGpuCache()
         _surface?.destroy()
         _surface = null
         _scene = null

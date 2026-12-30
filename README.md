@@ -6,8 +6,8 @@
 
 | | |
 |---|---|
-| 状态 | **0.3 tip**（FramePerf 推送；ADR 0005） |
-| 版本 | `0.3.0` |
+| 状态 | **0.3 tip**（FramePerf；ADR 0005）；下一波 **0.4** Content-Complete（ADR 0006） |
+| 版本 | `0.3.0`（0.4 待实现） |
 | Maven | `io.github.sofarnobug:kmp-scene-3d`（待发） |
 | 依赖 | `kmp-wgpu` + `kmp-wgpu-surface` **0.7.0**（**implementation**，`includeBuild` 本地） |
 | License | 拟 MIT（随首发） |
@@ -27,6 +27,7 @@ kmp-wgpu (+ surface)  ← 可换图形底座
 ## 文档
 
 - [CONTEXT.md](CONTEXT.md) — 术语
+- [docs/roadmap.md](docs/roadmap.md) — 版本板与后置
 - [ADR](docs/adr/) — 已定决策
 - [执行计划](docs/plans/2026-12-28-engine-substrate-and-scene-0.1.md)
 

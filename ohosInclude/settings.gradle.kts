@@ -26,3 +26,18 @@ rootProject.name = "kmp-scene-3d-ohos"
 include(":kmp-scene-3d")
 project(":kmp-scene-3d").projectDir = file("../kmp-scene-3d")
 project(":kmp-scene-3d").buildFileName = "build.ohos.gradle.kts"
+
+include(":kmp-gltf")
+project(":kmp-gltf").projectDir = file("../kmp-gltf")
+project(":kmp-gltf").buildFileName = "build.ohos.gradle.kts"
+
+include(":kmp-scene-3d-gltf")
+project(":kmp-scene-3d-gltf").projectDir = file("../kmp-scene-3d-gltf")
+project(":kmp-scene-3d-gltf").buildFileName = "build.ohos.gradle.kts"
+
+includeBuild("../../kmp-draco/ohosInclude") {
+    name = "kmp-draco-ohos"
+    dependencySubstitution {
+        substitute(module("io.github.sofarnobug:kmp-draco")).using(project(":kmp-draco"))
+    }
+}
