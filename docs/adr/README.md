@@ -9,4 +9,4 @@
 | [0005](0005-frame-perf-push-contract-0.3.md) | **0.3**：FramePerf 推送契约 · opt-in 采样 |
 | [0006](0006-content-complete-0.4.md) | **0.4**：Content-Complete · 同仓三包 · 贴图/法线 · 缓存 · suspend 离屏 |
 
-进度：[../roadmap.md](../roadmap.md) · [../plans/2026-12-28-engine-substrate-and-scene-0.1.md](../plans/2026-12-28-engine-substrate-and-scene-0.1.md)（0.1）；0.2–0.3 已定；**下一波 0.4** 见 ADR 0006。
+进度：[../roadmap.md](../roadmap.md) · [../plans/2026-12-28-engine-substrate-and-scene-0.1.md](../plans/2026-12-28-engine-substrate-and-scene-0.1.md)（0.1）；**当前 tip 0.4** 见 ADR 0006（主实现已落地；真机/渠道待发）。

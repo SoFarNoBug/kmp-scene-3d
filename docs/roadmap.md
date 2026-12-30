@@ -2,7 +2,7 @@
 
 - Status: Active
 - Date: 2026-12-29
-- Tip / 目标: **0.4 Content-Complete**（ADR 0006）实现中；UI 层 `KuiklyScene3d` 同波
+- Tip / 目标: **0.4 Content-Complete**（ADR 0006）主实现已落地；UI 层 `KuiklyScene3d` 同波；真机/渠道待发
 - Relates: [CONTEXT](../CONTEXT.md) · [CHANGELOG](../CHANGELOG.md) · [adr/](adr/) · 后端 [kmp-wgpu roadmap](../../kmp-wgpu/docs/roadmap-wgpu-primitives.md)
 
 ## 1. 目标
@@ -45,7 +45,7 @@
 | **0.1** | MVP 核 | Scene/PBR 子集；宿主注入 `GpuSurface`；外泵 | **历史 tip**（ADR 0001–0003） |
 | **0.2** | 公开面零 wgpu | `EngineSurface` / `FramePump`；一 Surface 一 Engine | **已定**（ADR 0004） |
 | **0.3** | FramePerf | opt-in `perfListener` → `FramePerfSample`（约 1s） | **已定**（ADR 0005） |
-| **0.4** | Content-Complete | 真 glb；baseColor+法线；点光+方向光前向列表；GPU 缓存；suspend 离屏像素 | **实现中**（ADR 0006；编译门禁已绿，真机待勾） |
+| **0.4** | Content-Complete | 真 glb；baseColor+法线；点光+方向光前向列表；GPU 缓存；suspend 离屏像素 | **主实现已落地**（ADR 0006；H5 smoke 绿；四端真机/渠道待发） |
 | **0.5+** | 见后置 | 阴影 / IBL / 动画 / `gpuMs` / DRS… | **规划** |
 
 ## 4. 已交付摘要
@@ -55,6 +55,7 @@
 | 0.1 | 0001–0003 | 独立核；图/Renderer 分离；PBR 子集；色域/Y-up；`GltfLoader` 缝 |
 | 0.2 | 0004 | 藏 wgpu；建面工厂；默认 FixedStep + 可覆盖泵 |
 | 0.3 | 0005 | `fps` / `frameMs`(CPU) / `drawCalls` / tris；无人听零记账 |
+| 0.4 | 0006 | 三包；贴图/法线/点光；GPU 缓存；suspend 离屏；v1 烘焙+outline Options（真机待勾） |
 
 ## 5. 0.4 Content-Complete（ADR 0006）
 
@@ -109,3 +110,4 @@
 | 2026-12-29 | 初稿：0.1–0.3 |
 | 2026-12-29 | 审讯定 0.4 Content-Complete（ADR 0006）；修正 glTF 同仓三包 |
 | 2026-12-29 | 0.4 主实现落地；编译门禁 Android/JS；真机待勾 |
+| 2026-12-30 | 入口 README/AGENTS/ADR 索引对齐 tip=0.4；Tokyo H5 彩模 + review r2；真机仍待勾 |
