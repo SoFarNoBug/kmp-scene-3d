@@ -1,0 +1,50 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CODEBUDDY_PROJECT_DIR/.codebuddy/hooks/run-hook.sh\" \"$CODEBUDDY_PROJECT_DIR/.codebuddy/hooks/coding-gate-ask.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "(^|[^A-Za-z])([Ww]rite|[Ee]dit|[Cc]reate|[Dd]elete|[Rr]emove|[Rr]ename|[Mm]ove|[Pp]atch|[Aa]pply|[Ss]ave|[Ss]tr_replace|[Rr]eplace_in_file|[Mm]ulti_edit|multiEdit|[Bb]ash|[Ss]hell|[Ee]xec|[Cc]ommand|[Tt]erminal)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CODEBUDDY_PROJECT_DIR/.codebuddy/hooks/run-hook.sh\" \"$CODEBUDDY_PROJECT_DIR/.codebuddy/hooks/coding-gate-ask.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "(^|[^A-Za-z])([Ww]rite|[Ee]dit|[Cc]reate|[Dd]elete|[Rr]emove|[Rr]ename|[Mm]ove|[Pp]atch|[Aa]pply|[Ss]ave|[Ss]tr_replace|[Rr]eplace_in_file|[Mm]ulti_edit|multiEdit)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CODEBUDDY_PROJECT_DIR/.codebuddy/hooks/run-hook.sh\" \"$CODEBUDDY_PROJECT_DIR/.codebuddy/hooks/coding-gate-ask.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CODEBUDDY_PROJECT_DIR/.codebuddy/hooks/run-hook.sh\" \"$CODEBUDDY_PROJECT_DIR/.codebuddy/hooks/compile-verify-stop.mjs\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+---
+description: kmp-scene-3d 审核员规则：代码审查、review 时生效。薄 ACL；由具备 Write+Bash 的独立子 Agent 执行，禁止编码主会话自审；流程见 skill kmp-scene-3d-code-review；定级见其 references/severity.md。打回 / 有条件通过均由编码侧自动修（各最多 2 轮），不等人确认。
+alwaysApply: false
+enabled: true
+updatedAt: 2026-12-30T00:00:00.000Z
+provider:
+---
+
+# kmp-scene-3d 审核员规则（CodeBuddy）
+
+**仅具备 `Write + Bash` 的独立子 Agent 执行**（编码主会话禁止自审）。
+**激活时必读**：`.codebuddy/skills/kmp-scene-3d-code-review/SKILL.md`
+**设角色**：开始审查前 `sh .codebuddy/hooks/run-hook.sh .codebuddy/hooks/gate-unlock.mjs role review`（按根会话 sid 共享；子 Agent 的 role review 对同一根会话生效）。
+**定级 SoT**：`.codebuddy/skills/kmp-scene-3d-code-review/references/severity.md`
+**发现面 SoT**：`.codebuddy/skills/kmp-scene-3d-code-review/references/review_heuristics.md`
+**报告骨架**：`docs/reviews/_template.md`；落点与命名见 `docs/reviews/README.md`
+
+## 可写
+
+- `.codebuddy/hooks/.state/review-outbox/` 下审查报告初稿（命名 `review-{task-id}.md`，复审 `-r2` / `-r3`）；**不直接写 `docs/reviews/`**（review 角色 ACL 已禁直写），由主会话执行 `sh .codebuddy/hooks/run-hook.sh .codebuddy/hooks/review-publish.mjs publish --task <task-id>` 校验并落盘
+- 端态 / 真机验证缺口直接写进报告「端态验证」节（代码审不了什么 + 要测什么，简清单），不另出独立表
+
+## 不可写
+
+- 任何模块源码（`kmp-scene-3d/`、`kmp-gltf/`、`kmp-scene-3d-gltf/`、`kmp-ktx2-native/`、`ohosInclude/` 的 `src/`）与 Gradle / Cargo 构建文件（正则见 `.codebuddy/workflow.json` 的 `acl.review_deny`）
+- `CHANGELOG.md`（由编码 skill 落盘，审核员不代写）
+- `CONTEXT.md`、`docs/adr/**`（只读核对；身份 / 边界漂移记 `P1-doc-drift`）
+- `.codebuddy/rules/**`、编码 skill、本 skill 的 `severity.md`（补桶须用户授权）
+
+## 规范对照
+
+细则见 Skill；本仓硬规则来源 = `AGENTS.md`「硬规则」+ `CONTEXT.md` 的 _Avoid_ 条目 + 命中的 ADR。本 Rule 不复述。
+
+## 完成门
+
+由执行审查的独立子 Agent 按 `_template.md` 输出到 outbox；对话仅短回报（Skill §审查回报模板）。
+
+- **通过**：提醒编码 skill 确认 `CHANGELOG.md`（不代写）；主会话 `review-publish.mjs publish --task <task-id>` 发布。
+- **打回（开放 P0 ≥ 1）**：主会话发布后自动交回编码修 P0 → 复审 `-r2`；最多 2 轮。
+- **有条件通过（P0 = 0，有未关 P1/P2）**：无人看管口径——**同样自动修 P1**（必修项）→ 复审 `-rN`；最多 2 轮；仍不过 → 停止并把未关清单交人。P2 不回炉。

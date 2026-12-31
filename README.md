@@ -103,11 +103,13 @@ kmp-wgpu (+ surface)  ← 可换图形底座
 ## 文档
 
 - [CONTEXT.md](CONTEXT.md) — 术语与边界
+- [docs/runbook.md](docs/runbook.md) — 编译门 / includeBuild / Basis / 经 Kuikly 狗粮
 - [docs/roadmap.md](docs/roadmap.md) — 版本板与后置
 - [ADR](docs/adr/) — **0007** = 0.5 目标；**0006** = 0.4
 - [CHANGELOG.md](CHANGELOG.md) — 已落地 / BLOCKED
 - [docs/device-check-list.md](docs/device-check-list.md) — 端态门禁
 - [kmp-ktx2-native/README.md](kmp-ktx2-native/README.md) — Basis Android 构建
+- UI 四端起服：[KuiklyScene3d/CONTRIBUTING.md](../KuiklyScene3d/CONTRIBUTING.md)
 
 ## 非目标（核）
 

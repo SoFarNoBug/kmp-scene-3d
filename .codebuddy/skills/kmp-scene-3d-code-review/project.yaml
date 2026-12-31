@@ -1,0 +1,18 @@
+# kmp-scene-3d-code-review 项目配置（参数真源在 .codebuddy/workflow.json）
+# 版本：SKILL.md §元信息 skill_version + 同目录 CHANGELOG.md 置顶条同步
+project_id: kmp-scene-3d
+gate_on: meta_only
+content_root: references
+docs:
+  skill_changelog: .codebuddy/skills/kmp-scene-3d-code-review/CHANGELOG.md
+  product_changelog: CHANGELOG.md
+  plans_dir: docs/plans
+reviews_dir: docs/reviews/
+mounts:
+  rules:
+    - references/severity.md
+    - references/review_heuristics.md
+peer_rules:
+  - .codebuddy/skills/kmp-scene-3d-coding/project.yaml
+  - AGENTS.md
+  - CONTEXT.md

@@ -1,0 +1,47 @@
+# kmp-scene-3d-coding 项目配置（精简版；参数真源在 .codebuddy/workflow.json，本文件只放 skill 级开关与规则路由）
+# 版本：SKILL.md §元信息 skill_version 与同目录 CHANGELOG.md 置顶条同步
+project_id: kmp-scene-3d
+docs:
+  workflow_readme: .codebuddy/agents-guide.md
+  skill_changelog: .codebuddy/skills/kmp-scene-3d-coding/CHANGELOG.md
+  product_changelog: CHANGELOG.md
+  plans_dir: docs/plans
+  reviews_dir: docs/reviews/
+  context: CONTEXT.md
+  adr_dir: docs/adr
+  readme: README.md
+review_skill: kmp-scene-3d-code-review
+compile:
+  default_command: ./gradlew compileDebugKotlinAndroid compileKotlinJs compileKotlinIosArm64 compileKotlinIosSimulatorArm64 --console=plain
+  native_extra_command: kmp-ktx2-native/build-android.sh
+rules_enforce: on
+# 硬规则路由（编码前按改动面命中即读 ref）
+rules:
+  - id: hard_rules
+    title: 仓级硬规则与术语边界
+    when: 任何业务改动（基线）
+    ref: AGENTS.md
+  - id: context_avoid
+    title: 术语 Avoid 清单
+    when: 任何业务改动（基线）
+    ref: CONTEXT.md
+  - id: adr_renderer
+    title: 场景图 / Renderer 分离
+    when: 动 Renderer / pipeline / shader / bind group 时追加
+    ref: docs/adr/0002-scene-graph-renderer-split.md
+  - id: adr_public_api
+    title: 公开面藏 wgpu
+    when: 动公开 API / Engine / EngineSurface / 离屏 / FramePump 时追加
+    ref: docs/adr/0004-engine-public-api-hides-wgpu-0.2.md
+  - id: adr_frame_perf
+    title: FramePerf 推送契约
+    when: 动 FramePerfSample / FramePump / gpuMs 时追加
+    ref: docs/adr/0005-frame-perf-push-contract-0.3.md
+  - id: adr_gltf
+    title: 主核不解析 glb / 桥包边界
+    when: 动 glTF / IR / 桥包 / Draco / KTX2 时追加
+    ref: docs/adr/0006-content-complete-0.4.md
+  - id: adr_0_5
+    title: 0.5 完整渲染引擎验收表
+    when: 动渲染 / 资产 / 可观测能力时追加
+    ref: docs/adr/0007-complete-rendering-engine-0.5.md

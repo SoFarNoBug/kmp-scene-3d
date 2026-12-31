@@ -1,5 +1,7 @@
 # 四端门禁登记
 
+编译 / 旁路 / 狗粮入口：[docs/runbook.md](runbook.md)。UI 真机矩阵见 [KuiklyScene3d Android runbook](../../KuiklyScene3d/docs/specs/kuikly-dev-android/runbook.md)。
+
 ## 0.5 完整渲染引擎（ADR 0007）— 不升 tip 前
 
 | 项 | Android | iOS | Ohos | H5 / JS | 备注 |

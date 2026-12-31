@@ -1,0 +1,37 @@
+---
+description: 仅「烤一下 / grill一下 / 审讯一下」三句触发 grill-with-docs（审讯 + CONTEXT.md / ADR）
+alwaysApply: true
+enabled: true
+updatedAt: 2026-12-30T00:00:00.000Z
+provider:
+---
+
+# grill-with-docs 触发
+
+用户说「烤一下」「grill一下」「审讯一下」时（**逐字或同句内完整包含**），**动手写代码或落完整计划前**，先 Read 并遵循：
+
+1. `.codebuddy/skills/grilling/SKILL.md`
+2. `.codebuddy/skills/domain-modeling/SKILL.md`
+
+（入口说明见 `.codebuddy/skills/grill-with-docs/SKILL.md`；显式命令 `/grill-with-docs` 同样触发）
+
+## 应触发
+
+- **仅此三句**：`烤一下`、`grill一下`、`审讯一下`
+- 近形说法**不**触发：`烤一烤`、`审讯`、`grill`、`压力测试`、`方案评审`、`设计评审`
+
+## 不触发
+
+- 语义词单独出现：计划 / 设计 / 方案 / 架构 / 重构 / 要不要 / 拆 / 怎么做 / 评审
+- 用户明确「跳过审讯 / 直接写 / 不要 grill」
+- 已有可指认的 `docs/plans/<slug>.md` 且用户只要按计划实现
+- `/review` 或纯审查
+- 无设计空间的琐碎改动（拼写、注释笔误、单行日志）
+
+## 落点
+
+- 术语即时写入 `CONTEXT.md`（Language 小节，按 domain-modeling 的 CONTEXT-FORMAT）；符合门槛的决策写入 `docs/adr/NNNN-<slug>.md`（编号顺延，不改旧 ADR 正文；修订用「修正 / 修订」段）。
+- 审讯清场后再按 `rules/coding-confirm-gate/RULE.mdc` §执行计划骨架 写 `docs/plans/<slug>.md`。
+- 改身份 / 边界先改 CONTEXT + ADR（AGENTS.md 硬规则 6）。
+
+约定亦见 `.codebuddy/agents-guide.md`。

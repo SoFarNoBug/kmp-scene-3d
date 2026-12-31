@@ -80,6 +80,12 @@ class Renderer(
     /** 动态分辨率内部缩放（由 Engine 写入）。 */
     var renderScale: Float = 1f
 
+    /**
+     * GLES Present（`wgpu-m0-gl`）安全模式：跳过 HDR 中间缓冲与实时影图。
+     * Mali 等驱动上 RGBA16F / DEPTH32F array + compare 常黑屏或半屏。
+     */
+    private var glSafeMode: Boolean = false
+
     private var pipelineCache: PipelineBundle? = null
     private val meshCache = HashMap<Mesh, MeshGpu>()
     private val textureCache = HashMap<TextureKey, TexGpu>()
@@ -93,6 +99,8 @@ class Renderer(
     /** 跨 draw 复用的 model/material UBO（ADR 0006 dirty/复用）。 */
     private val modelUniformPool = ArrayList<UniformSlot>()
     private val materialUniformPool = ArrayList<UniformSlot>()
+    /** 非蒙皮共用；避免每 draw 一份 64×mat4 UBO（S1 36 在 GLES 上易打爆/黑屏）。 */
+    private var sharedIdentityJointBuf: Buffer? = null
 
     private var depthW: Int = 0
     private var depthH: Int = 0
@@ -161,6 +169,8 @@ class Renderer(
         frameBuf = null
         destroyUniformPool(modelUniformPool)
         destroyUniformPool(materialUniformPool)
+        runCatching { sharedIdentityJointBuf?.destroy() }
+        sharedIdentityJointBuf = null
         for (m in meshCache.values) m.destroy()
         meshCache.clear()
         for (t in textureCache.values) t.destroy()
@@ -337,10 +347,14 @@ class Renderer(
     }
 
     private fun destroyUniformPool(pool: ArrayList<UniformSlot>) {
+        val sharedJoints = sharedIdentityJointBuf
         for (s in pool) {
             runCatching { s.bg?.destroy() }
             runCatching { s.buf.destroy() }
-            runCatching { s.jointBuf?.destroy() }
+            // 非蒙皮槽位的 jointBuf 可能指向共享 identity，勿在此 destroy。
+            if (s.jointBuf != null && s.jointBuf !== sharedJoints) {
+                runCatching { s.jointBuf?.destroy() }
+            }
         }
         pool.clear()
     }
@@ -379,12 +393,15 @@ class Renderer(
             else -> fmt
         }
         this.colorFormat = colorFormat
-        val scale = renderScale.coerceIn(0.25f, 1f)
-        val useHdr = scene.postProcess.enabled || scale < 0.999f
+        // `wgpu-m0-gl` / 含 gl 的 backend；避免漏检时仍走 HDR+compare 黑屏。
+        glSafeMode = sd.backendId.contains("gl", ignoreCase = true)
+        // GL：禁止降分辨率触发 HDR；直接 LDR 全分辨率出屏。
+        val scale = if (glSafeMode) 1f else renderScale.coerceIn(0.25f, 1f)
+        val useHdr = !glSafeMode && (scene.postProcess.enabled || scale < 0.999f)
         val drawW = if (useHdr) maxOf(1, (width * scale).toInt()) else width
         val drawH = if (useHdr) maxOf(1, (height * scale).toInt()) else height
         val sceneFormat = if (useHdr) TextureFormat.RGBA16_FLOAT else colorFormat
-        val pipe = ensurePipelinePresent(sd, sceneFormat, withDepth = true)
+        val pipe = ensurePipelinePresent(sd, sceneFormat, withDepth = true, glSafe = glSafeMode)
         if (useHdr) {
             ensureHdrTargets(sd, drawW, drawH)
             ensurePostPipeline(sd, colorFormat)
@@ -643,9 +660,20 @@ class Renderer(
         sd.queue.submit(enc.finish())
     }
 
-    private fun ensurePipelinePresent(sd: SurfaceDevice, format: Int, withDepth: Boolean): PipelineBundle {
+    private fun ensurePipelinePresent(
+        sd: SurfaceDevice,
+        format: Int,
+        withDepth: Boolean,
+        glSafe: Boolean,
+    ): PipelineBundle {
         val cached = pipelineCache
-        if (cached != null && cached.colorFormat == format && cached.withDepth == withDepth) return cached
+        if (cached != null &&
+            cached.colorFormat == format &&
+            cached.withDepth == withDepth &&
+            cached.glSafe == glSafe
+        ) {
+            return cached
+        }
         runCatching { cached?.destroy() }
         // layout 已废，清 UBO 池（否则 BindGroup 绑旧 layout）
         destroyUniformPool(modelUniformPool)
@@ -656,7 +684,8 @@ class Renderer(
         frameBuf = null
         val vs = sd.createShaderModule(PbrShaders.VERTEX_WGSL)
         val skinnedVs = sd.createShaderModule(PbrShaders.VERTEX_SKINNED_WGSL)
-        val fs = sd.createShaderModule(PbrShaders.FRAGMENT_WGSL)
+        val fsWgsl = if (glSafe) PbrShaders.FRAGMENT_WGSL_GL_SAFE else PbrShaders.FRAGMENT_WGSL
+        val fs = sd.createShaderModule(fsWgsl)
         val layouts = createLayouts { entries -> sd.createBindGroupLayout(entries) }
         val pl = sd.createPipelineLayout(listOf(layouts.frame, layouts.model, layouts.material))
         val depth = if (withDepth) {
@@ -671,7 +700,7 @@ class Renderer(
             pl, skinnedVs, fs, format, VERTEX_LAYOUTS_SKINNED, depthStencil = depth,
         )
         val bundle = PipelineBundle(
-            format, withDepth, vs, skinnedVs, fs, layouts, pl, pipeline, skinnedPipeline,
+            format, withDepth, glSafe, vs, skinnedVs, fs, layouts, pl, pipeline, skinnedPipeline,
         )
         pipelineCache = bundle
         return bundle
@@ -679,7 +708,13 @@ class Renderer(
 
     private fun ensurePipelineDevice(device: Device, format: Int, withDepth: Boolean): PipelineBundle {
         val cached = pipelineCache
-        if (cached != null && cached.colorFormat == format && cached.withDepth == withDepth) return cached
+        if (cached != null &&
+            cached.colorFormat == format &&
+            cached.withDepth == withDepth &&
+            !cached.glSafe
+        ) {
+            return cached
+        }
         runCatching { cached?.destroy() }
         destroyUniformPool(modelUniformPool)
         destroyUniformPool(materialUniformPool)
@@ -704,7 +739,7 @@ class Renderer(
             pl, skinnedVs, fs, format, VERTEX_LAYOUTS_SKINNED, depthStencil = depth,
         )
         val bundle = PipelineBundle(
-            format, withDepth, vs, skinnedVs, fs, layouts, pl, pipeline, skinnedPipeline,
+            format, withDepth, glSafe = false, vs, skinnedVs, fs, layouts, pl, pipeline, skinnedPipeline,
         )
         pipelineCache = bundle
         return bundle
@@ -899,17 +934,18 @@ class Renderer(
             updateSkinsUnderRoot(root, root)
         }
 
-        val shadowCast = resolveShadowCaster(scene)
-        val spotCast = resolveSpotShadowCaster(scene)
-        val pointCast = resolvePointShadowCaster(scene)
+        val shadowCast = if (glSafeMode) null else resolveShadowCaster(scene)
+        val spotCast = if (glSafeMode) null else resolveSpotShadowCaster(scene)
+        val pointCast = if (glSafeMode) null else resolvePointShadowCaster(scene)
         val cascadeCount = scene.shadowSettings.cascadeCount.coerceIn(2, ShadowCascades.MAX_CASCADES)
         val mapSize = scene.shadowSettings.mapSize.coerceIn(256, 4096)
         val shadowOn = shadowCast != null
         val spotOn = spotCast != null
         val pointOn = pointCast != null
+        // GL：仅 1×1 dummy 影图，避免 DEPTH32F array/cube compare 黑屏。
         ensureShadowResources(
-            mapSize = mapSize,
-            cascadeCount = cascadeCount,
+            mapSize = if (glSafeMode || (!shadowOn && !spotOn && !pointOn)) 1 else mapSize,
+            cascadeCount = if (glSafeMode) 2 else cascadeCount,
             spotOn = spotOn,
             pointOn = pointOn,
             modelLayout = pipe.layouts.model,
@@ -1024,19 +1060,17 @@ class Renderer(
             val meshGpu = meshCache.getOrPut(mesh) {
                 uploadMesh(mesh, createBuffer, writeBuffer)
             }
+            val skinned = mesh.skinned && node.skin != null
             val modelSlot = acquireModelSlot(
-                drawIndex, pipe.layouts.model, createBuffer, createBindGroup,
+                drawIndex, skinned, pipe.layouts.model, createBuffer, createBindGroup, writeBuffer,
             )
             // glTF：蒙皮顶点经 jointMatrix（已含关节世界×IBM）已在世界系；
             // 再乘 mesh 节点 world 会双重变换 → 炸模/大黑三角（SittingBox H5）。
-            val modelWorld = if (mesh.skinned && node.skin != null) Mat4.identity() else world
+            val modelWorld = if (skinned) Mat4.identity() else world
             writeBuffer(modelSlot.buf, packModelUniform(modelWorld))
-            val jointBytes = if (mesh.skinned && node.skin != null) {
-                packJointUniform(node.skin!!.jointMatrices)
-            } else {
-                IDENTITY_JOINT_BYTES
+            if (skinned) {
+                writeBuffer(modelSlot.jointBuf!!, packJointUniform(node.skin!!.jointMatrices))
             }
-            writeBuffer(modelSlot.jointBuf!!, jointBytes)
             val baseTex = resolveTexture(
                 mat.baseColorTextureBytes, mat.baseColorTextureWidth, mat.baseColorTextureHeight,
                 defaultWhite!!, TextureFormat.RGBA8_UNORM,
@@ -1076,7 +1110,8 @@ class Renderer(
             drawIndex++
         }
 
-        // OPAQUE → MASK → BLEND（远到近）
+        // OPAQUE/MASK：默认近→远（early-Z）；GLES 深度常失效时改远→近，避免大地片后画盖住前景。
+        // BLEND：始终远→近。
         draws.sortWith(
             compareBy<Draw> {
                 when (it.alphaMode) {
@@ -1084,7 +1119,13 @@ class Renderer(
                     AlphaMode.MASK -> 1
                     AlphaMode.BLEND -> 2
                 }
-            }.thenByDescending { if (it.alphaMode == AlphaMode.BLEND) it.sortKey else -it.sortKey },
+            }.thenByDescending {
+                when {
+                    it.alphaMode == AlphaMode.BLEND -> it.sortKey
+                    glSafeMode -> it.sortKey
+                    else -> -it.sortKey
+                }
+            },
         )
 
         if (shadowOn && shadowPipeline != null) {
@@ -1205,33 +1246,75 @@ class Renderer(
         lastTriangleApprox = tris
     }
 
+    private fun ensureSharedIdentityJointBuf(
+        createBuffer: (Long, Int) -> Buffer,
+        writeBuffer: (Buffer, ByteArray) -> Unit,
+    ): Buffer {
+        val existing = sharedIdentityJointBuf
+        if (existing != null) return existing
+        val buf = createBuffer(JOINT_UNIFORM_SIZE, BufferUsage.UNIFORM or BufferUsage.COPY_DST)
+        writeBuffer(buf, IDENTITY_JOINT_BYTES)
+        sharedIdentityJointBuf = buf
+        return buf
+    }
+
     private fun acquireModelSlot(
         index: Int,
+        skinned: Boolean,
         layout: BindGroupLayout,
         createBuffer: (Long, Int) -> Buffer,
         createBindGroup: (BindGroupLayout, List<BindGroupEntry>) -> BindGroup,
+        writeBuffer: (Buffer, ByteArray) -> Unit,
     ): UniformSlot {
+        val identityJoints = if (!skinned) {
+            ensureSharedIdentityJointBuf(createBuffer, writeBuffer)
+        } else {
+            null
+        }
         if (index < modelUniformPool.size) {
             val slot = modelUniformPool[index]
-            if (slot.jointBuf == null) {
-                slot.jointBuf = createBuffer(
-                    JOINT_UNIFORM_SIZE,
-                    BufferUsage.UNIFORM or BufferUsage.COPY_DST,
-                )
-            }
-            if (slot.bg == null) {
+            val wantShared = !skinned
+            val usingShared = slot.jointBuf != null && slot.jointBuf === sharedIdentityJointBuf
+            if (wantShared && (!usingShared || slot.bg == null)) {
+                runCatching { slot.bg?.destroy() }
+                if (slot.jointBuf != null && slot.jointBuf !== sharedIdentityJointBuf) {
+                    runCatching { slot.jointBuf?.destroy() }
+                }
+                slot.jointBuf = identityJoints
                 slot.bg = createBindGroup(
                     layout,
                     listOf(
                         BindGroupEntry.buffer(0, slot.buf, 0L, MODEL_UNIFORM_SIZE),
-                        BindGroupEntry.buffer(1, slot.jointBuf!!, 0L, JOINT_UNIFORM_SIZE),
+                        BindGroupEntry.buffer(1, identityJoints!!, 0L, JOINT_UNIFORM_SIZE),
                     ),
                 )
+            } else if (skinned) {
+                if (slot.jointBuf == null || slot.jointBuf === sharedIdentityJointBuf) {
+                    slot.jointBuf = createBuffer(
+                        JOINT_UNIFORM_SIZE,
+                        BufferUsage.UNIFORM or BufferUsage.COPY_DST,
+                    )
+                    runCatching { slot.bg?.destroy() }
+                    slot.bg = null
+                }
+                if (slot.bg == null) {
+                    slot.bg = createBindGroup(
+                        layout,
+                        listOf(
+                            BindGroupEntry.buffer(0, slot.buf, 0L, MODEL_UNIFORM_SIZE),
+                            BindGroupEntry.buffer(1, slot.jointBuf!!, 0L, JOINT_UNIFORM_SIZE),
+                        ),
+                    )
+                }
             }
             return slot
         }
         val buf = createBuffer(MODEL_UNIFORM_SIZE, BufferUsage.UNIFORM or BufferUsage.COPY_DST)
-        val jointBuf = createBuffer(JOINT_UNIFORM_SIZE, BufferUsage.UNIFORM or BufferUsage.COPY_DST)
+        val jointBuf = if (skinned) {
+            createBuffer(JOINT_UNIFORM_SIZE, BufferUsage.UNIFORM or BufferUsage.COPY_DST)
+        } else {
+            identityJoints!!
+        }
         val bg = createBindGroup(
             layout,
             listOf(
@@ -1362,7 +1445,8 @@ class Renderer(
             TextureDescriptor(
                 width = mapSize,
                 height = mapSize,
-                format = TextureFormat.DEPTH32_FLOAT,
+                // DEPTH24_PLUS：GLES 比 DEPTH32_FLOAT 更稳（Mali 等）。
+                format = TextureFormat.DEPTH24_PLUS,
                 usage = TextureUsage.RENDER_ATTACHMENT or TextureUsage.TEXTURE_BINDING,
                 depthOrArrayLayers = cascadeCount,
                 viewDimension = TextureViewDimension.D2_ARRAY,
@@ -1418,7 +1502,7 @@ class Renderer(
         val fs = createShader(PbrShaders.SHADOW_FRAGMENT_WGSL)
         // group(1) 必须与主路径 model BindGroup 同 layout（含 joints）
         val pl = createPipelineLayout(listOf(lightLayout, modelLayout))
-        val depthState = DepthStencilState(TextureFormat.DEPTH32_FLOAT, CompareFunction.LESS, true)
+        val depthState = DepthStencilState(TextureFormat.DEPTH24_PLUS, CompareFunction.LESS, true)
         val pipeline = createRenderPipeline(
             pl, vs, fs, TextureFormat.RGBA8_UNORM, VERTEX_LAYOUTS, depthState,
         )
@@ -1443,7 +1527,7 @@ class Renderer(
             TextureDescriptor(
                 width = spotSize,
                 height = spotSize,
-                format = TextureFormat.DEPTH32_FLOAT,
+                format = TextureFormat.DEPTH24_PLUS,
                 usage = TextureUsage.RENDER_ATTACHMENT or TextureUsage.TEXTURE_BINDING,
             ),
         )
@@ -1462,7 +1546,7 @@ class Renderer(
             TextureDescriptor(
                 width = pointSize,
                 height = pointSize,
-                format = TextureFormat.DEPTH32_FLOAT,
+                format = TextureFormat.DEPTH24_PLUS,
                 usage = TextureUsage.RENDER_ATTACHMENT or TextureUsage.TEXTURE_BINDING,
                 depthOrArrayLayers = 6,
                 viewDimension = TextureViewDimension.CUBE,
@@ -1788,6 +1872,7 @@ private class Layouts(
 private class PipelineBundle(
     val colorFormat: Int,
     val withDepth: Boolean,
+    val glSafe: Boolean,
     val vs: ShaderModule,
     val skinnedVs: ShaderModule,
     val fs: ShaderModule,

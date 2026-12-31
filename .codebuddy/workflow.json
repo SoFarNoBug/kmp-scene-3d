@@ -1,0 +1,60 @@
+{
+  "_comment": "kmp-scene-3d 工作流参数（hooks 与 skill 共读）。改路径 / 编译命令 / skill 名只改这里，不改 .mjs。改本文件需用户放行词（hook 把它当闸门自身文件）。",
+  "project_id": "kmp-scene-3d",
+  "skills": {
+    "coding": "kmp-scene-3d-coding",
+    "review": "kmp-scene-3d-code-review"
+  },
+  "docs": {
+    "plans_dir": "docs/plans",
+    "reviews_dir": "docs/reviews",
+    "changelog": "CHANGELOG.md",
+    "context": "CONTEXT.md",
+    "adr_dir": "docs/adr"
+  },
+  "source": {
+    "_comment": "extensions：src/ 下这些扩展名算源码；build_files：整条相对路径命中任一正则算构建配置（改了要触发编译门）",
+    "extensions": [
+      ".kt", ".kts", ".rs", ".c", ".cpp", ".cc", ".h", ".hpp",
+      ".def", ".swift", ".m", ".mm", ".toml", ".properties", ".gradle"
+    ],
+    "build_files": [
+      "(^|/)build\\.gradle(\\.kts)?$",
+      "(^|/)settings\\.gradle(\\.kts)?$",
+      "(^|/)build\\.ohos\\.gradle\\.kts$",
+      "(^|/)gradle\\.properties$",
+      "^gradle/",
+      "(^|/)Cargo\\.toml$",
+      "build-android\\.sh$"
+    ]
+  },
+  "acl": {
+    "_comment": "角色 ACL（相对路径正则）。coding 禁写审查报告；review 禁写源码 / 构建 / changelog。",
+    "coding_deny": ["^docs/reviews/"],
+    "review_deny": [
+      "^docs/reviews/",
+      "^CHANGELOG\\.md$",
+      "^(kmp-scene-3d|kmp-gltf|kmp-scene-3d-gltf|kmp-ktx2-native|ohosInclude)/src/",
+      "^(kmp-scene-3d|kmp-gltf|kmp-scene-3d-gltf|ohosInclude)/(build|settings)(\\.ohos)?\\.gradle\\.kts$",
+      "^(build|settings)\\.gradle\\.kts$",
+      "^gradle\\.properties$",
+      "^gradle/",
+      "^kmp-ktx2-native/(Cargo\\.toml|Cargo\\.lock|build-android\\.sh)$"
+    ]
+  },
+  "compile": {
+    "_comment": "编译完成门默认命令（全 target：Android + JS + iOS arm64/simulator；ohos 走 build.ohos.gradle.kts 另算）。改了 kmp-ktx2-native 时另跑其 build-android.sh。",
+    "default_command": [
+      "./gradlew",
+      "compileDebugKotlinAndroid",
+      "compileKotlinJs",
+      "compileKotlinIosArm64",
+      "compileKotlinIosSimulatorArm64",
+      "--console=plain"
+    ]
+  },
+  "gate": {
+    "_comment": "轻量编码闸：放行词命中即整会话解锁，不因新消息重新上锁；无放行词不拦（闸门自身文件除外）。session_ttl_hours 同时是 role / 解锁标记的有效期。",
+    "session_ttl_hours": 12
+  }
+}

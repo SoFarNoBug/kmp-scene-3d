@@ -13,11 +13,13 @@ struct VOut {
 };
 @vertex
 fn vs_main(@builtin(vertex_index) vid: u32) -> VOut {
+    // Oversized triangle (-1,-1)/(3,-1)/(-1,3) covers full NDC.
+    // Old form (-1,-1)/(1,-1)/(-1,1) only fills one diagonal half → black wedge.
     var o: VOut;
-    let x = f32((vid << 1u) & 2u) - 1.0;
-    let y = f32(vid & 2u) - 1.0;
-    o.position = vec4f(x, y, 0.0, 1.0);
-    o.uv = vec2f(x * 0.5 + 0.5, 1.0 - (y * 0.5 + 0.5));
+    let u = f32((vid << 1u) & 2u);
+    let v = f32(vid & 2u);
+    o.position = vec4f(u * 2.0 - 1.0, v * 2.0 - 1.0, 0.0, 1.0);
+    o.uv = vec2f(u, 1.0 - v);
     return o;
 }
 """.trimIndent()

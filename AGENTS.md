@@ -16,7 +16,8 @@
 3. [docs/roadmap.md](docs/roadmap.md)
 4. [ADR 0001](docs/adr/0001-independent-thin-engine-core.md)–[0006](docs/adr/0006-content-complete-0.4.md) · **[0007](docs/adr/0007-complete-rendering-engine-0.5.md)**（目标 tip 0.5）
 5. [README.md](README.md)
-6. 同伴：[kmp-wgpu](../kmp-wgpu/) CONTEXT + ADR 0009（Engine substrate）
+6. 编译 / 旁路 / 狗粮：[docs/runbook.md](docs/runbook.md)
+7. 同伴：[kmp-wgpu](../kmp-wgpu/) CONTEXT + ADR 0009（Engine substrate）；UI 真机 [KuiklyScene3d/CONTRIBUTING.md](../KuiklyScene3d/CONTRIBUTING.md)
 
 ## 硬规则（摘录）
 
@@ -35,4 +36,9 @@
 | `kmp-scene-3d/` | 引擎核模块 |
 | `kmp-gltf/` | IR 解析模块（ADR 0006） |
 | `kmp-scene-3d-gltf/` | `IrGltfLoader` 桥 |
-| `docs/` | CONTEXT · roadmap · ADR · plans |
+| `docs/` | CONTEXT · roadmap · **runbook** · ADR · plans · reviews（审查报告） |
+| `.codebuddy/` | CodeBuddy 工作流：薄路由 · 轻量编码闸 / 编译门 / 审查门 hooks · 编码 / 审查 skill（参数在 `workflow.json`） |
+
+## 编码工作流（CodeBuddy）
+
+改代码走 `.codebuddy/agents-guide.md`（意图 → 下一跳）。要点：按计划行事先 `Skill` 加载 `kmp-scene-3d-coding`；Plan 落 `docs/plans/<slug>.md`（含改动文件树）；改了源码 / 构建必须过全 target 编译门留戳；审查由独立子 Agent 执行 `kmp-scene-3d-code-review`，报告经 `review-publish.mjs` 落 `docs/reviews/`。编码闸为轻量版：放行词整会话解锁、无放行词不拦业务源码，只有闸门自身文件（`settings.json` / `workflow.json` / `hooks/**`）需放行词。

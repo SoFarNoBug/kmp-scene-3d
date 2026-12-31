@@ -1,0 +1,81 @@
+---
+description: 轻量编码闸（kmp-scene-3d，独立、alwaysApply）。业务源码写入不拦；闸门自身文件（.codebuddy/settings.json、workflow.json、hooks/**）须用户放行词；「按计划行事」必须先加载 kmp-scene-3d-coding；无 Plan 先按骨架写 docs/plans/<slug>.md。AI 不得自行解锁 / 关闸 / 改闸门文件。
+alwaysApply: true
+enabled: true
+updatedAt: 2026-12-30T00:00:00.000Z
+provider:
+---
+
+# 编码闸（轻量版 · kmp-scene-3d）
+
+口径（2026-12-30 用户裁定）：本仓长任务经常无人看管，闸门不得打断任务流。只管「闸门自身文件能不能落盘」+「按计划行事的前置」+「Plan 骨架」；编译门与审查流程在 skill / hook。
+
+## 硬约束
+
+1. **闸门自身文件**（项目 `.codebuddy/settings.json`、`.codebuddy/workflow.json`、任一级 `.codebuddy/hooks/**`）：写 / 删前必须先向用户说明要改哪一处、为什么，然后**结束本轮**等放行词；本会话未命中放行词时 hook 直接 deny。
+2. **AI 一律不得**执行 `gate-unlock.mjs on / disable / enable`，不得用 `CODING_GATE=off`、写 `.gate-off`、或用 shell 重定向 / `sed -i` / `tee` / `mv` / `cp` / `rm` / `git checkout|restore` 改写闸门文件；命中会记 `GATE-TAMPER` 并锁定本轮后续写入。
+3. **按计划行事前置**：用户消息含 `按计划行事` / `按计划执行` / `接受计划` / `执行计划` 时，**第一动作必须用 `Skill` 工具加载 `kmp-scene-3d-coding`**（不得以「本会话已读过」「上下文压缩前读过」跳过）；加载前不得编辑源码 / 构建文件。已直接改码 → 停下、补调 Skill、按 skill 重新核对 Plan 后再继续。
+4. **无放行词时**：业务源码 / 配置**不拦**，可直接写；hook 只在本会话首次受保护写入时提醒一次。改动面不是琐碎小改且**尚无可指认 Plan** → 先按下方 §执行计划骨架写 `docs/plans/<slug>.md`，再改码。
+5. **需求不清**时直接追问澄清（不提供 1/2/3 选项）。
+
+## 放行词与解锁
+
+- 放行词以 `.codebuddy/hooks/lib-gate.mjs` 的 `UNLOCK_PROMPT_RE` / `BLOCK_PROMPT_RE` / `isUnlockPrompt` 为准：`1`（单独出现）、`继续`、`直接改`、`速速改` / `速速开工`、`按计划行事` / `接受计划` / `执行计划`、`开始执行` 等；否定句（「不要直接改…」）不解锁；裸 `2` / `3` 不解锁；引号内引用（「为什么拦截“按计划行事”？」）不算。
+- 放行词命中一次 → **整会话解锁**（有效期 12 小时，见 `workflow.json` 的 `gate.session_ttl_hours`），新消息**不**重新上锁；过期后再写闸门自身文件会被再拦一次。
+- 角色（`role coding | review | off`）按**根会话 sid** 隔离（`role-<sid>`；sid 取 hook payload / `BAGGAGE` `codebuddy.session_id` / `CODEBUDDY_SANDBOX_BROKER_SESSION_ID`）；子 Agent 的 `role review` 对同一根会话生效。全部状态 / 日志 / outbox 在 `.codebuddy/hooks/.state/`（gitignored）。
+- 本机命令统一经 `sh .codebuddy/hooks/run-hook.sh <script>` 调用（IDE shell PATH 无 node）。
+- 手动开关（**仅用户本人**，TTY 输入 `yes`）：`gate-unlock.mjs on | off | disable | enable`；AI 不得代执行。
+
+## 免闸范围（可直接写入）
+
+- 扩展名 `.md` `.markdown` `.txt` `.log` `.json` `.csv` `.mdc`（大小写不敏感）。
+- 路径含 `/tmp/` `/memory/` `/docs/` `/.git/` 片段（`/docs/` 下所有扩展名一律放行）。
+- 删除走同一判定。闸门自身文件**永远不在**免闸范围；唯一例外是审核子 Agent 的报告初稿落点 `/.codebuddy/hooks/.state/review-outbox/*.md`。
+- 判定以 `.codebuddy/hooks/coding-gate-ask.mjs` 的 `isCodeFile` / `isGateSelf` 为准；与本 Rule 有出入时以 hook 为准并回来改本文件。
+
+## 执行计划骨架（无 Plan 先写 Plan 时必用）
+
+**唯一落点**：`docs/plans/<slug>.md`（`.md` 免闸）。须含下列节（可增不可缺；禁止只有「改相关处」；禁止用 IDE Plan / 纯对话代替落盘）：
+
+```markdown
+# Plan: <一句话 slug>
+
+## 目标
+（1～2 句）
+
+## 改动文件树
+（目录 `├─`/`└─` 树 + 叶子前 M/A/D；无字母=不改。树放在 ```text 围栏内，每个模块目录行写完整相对路径）
+kmp-scene-3d/src/commonMain/kotlin/com/jlj/kmp/scene3d/
+├─ M  Renderer.kt        # 一句职责 + 改哪里（函数 / 字段）
+└─ A  Foo.kt             # 新增：…
+kmp-scene-3d-gltf/src/...
+└─     IrGltfLoader.kt   # 保留：…（不改但相关）
+docs/
+├─ A  adr/0008-<slug>.md  # 改身份 / 边界时必写
+└─ M  CHANGELOG.md        # 收尾追加
+
+## 步骤
+1. …
+
+## 不做
+- …
+
+## 完成标准
+- （可验证：全 target 编译 / 行为断言等）
+
+## 风险与待拍板
+- …（无则写「无」）
+```
+
+- **新增文件语言约束**：计划中标 `A` 的新增源码一律 `.kt`（`kmp-ktx2-native/` 内为 `.rs`）；禁止新增 Java / 第二套 native 场景图绑定（ADR 0001）。
+- **改身份 / 边界先改 CONTEXT + ADR**（AGENTS.md 硬规则 6）：计划涉及公开 API、模块边界、默认行为变更时，文件树里必须有 `docs/adr/` 条目。
+- **人可点接受的门槛**：改动面可指认 + 有序步骤 + 明确不做 + 至少一条完成标准 + 待拍板已清空或已写回定案。
+- **真机 / 端态验证边界**：编码计划不把真机执行写成编码步骤；端态验证登记在审查报告「端态验证」节，按 `docs/device-check-list.md` 另起流程。
+
+## 编码收尾顺序（按计划行事）
+
+编译证据戳（`compile-verify-stamp.mjs run`，默认全 target）→ `CHANGELOG.md` 追加 → 派独立子 Agent 执行 `kmp-scene-3d-code-review` 写 outbox → 主会话 `review-publish.mjs publish` 落盘 → 结论「打回 / 有条件通过」则自动修（P0 / P1，各最多 2 轮）→ 重新编译写戳 → 复审 `-rN` → 「通过」后汇报。review 报告落盘前不得结束本轮。
+
+## 职责边界
+
+只管放行 / ACL / Plan 骨架；编译门、审查门、回炉轮次见 `kmp-scene-3d-coding` / `kmp-scene-3d-code-review` 与 hooks。
