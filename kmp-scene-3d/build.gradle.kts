@@ -36,8 +36,8 @@ kotlin {
     sourceSets {
         val commonMain by getting {
             dependencies {
-                implementation("io.github.sofarnobug:kmp-wgpu:0.7.0")
-                implementation("io.github.sofarnobug:kmp-wgpu-surface:0.7.0")
+                implementation("io.github.sofarnobug:kmp-wgpu:0.9.0")
+                implementation("io.github.sofarnobug:kmp-wgpu-surface:0.9.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
             }
         }

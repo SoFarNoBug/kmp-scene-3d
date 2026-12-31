@@ -91,7 +91,7 @@ _Avoid_：把 Kuikly 写进引擎核
 _Avoid_：`GpuSurface`；业务 import wgpu
 
 **图形后端**：
-首发 `kmp-wgpu`（`implementation`）；可大版本替换。
+使用 `kmp-wgpu` 0.9（`implementation`）；引擎内部经私有兼容壳（`GpuCompatTypes.kt`/`GpuCompatRuntime.kt`）调用其标准接口；可大版本替换。
 _Avoid_：`api` 透出 `kmp-wgpu*`
 
 **ColorSpace**：

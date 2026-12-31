@@ -41,3 +41,11 @@ includeBuild("../../kmp-draco/ohosInclude") {
         substitute(module("io.github.sofarnobug:kmp-draco")).using(project(":kmp-draco"))
     }
 }
+
+includeBuild("../../kmp-wgpu/ohosInclude") {
+    name = "kmp-wgpu-ohos"
+    dependencySubstitution {
+        substitute(module("io.github.sofarnobug:kmp-wgpu")).using(project(":kmp-wgpu"))
+        substitute(module("io.github.sofarnobug:kmp-wgpu-surface")).using(project(":kmp-wgpu-surface"))
+    }
+}

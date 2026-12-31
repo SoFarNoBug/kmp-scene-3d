@@ -1,21 +1,7 @@
 package com.jlj.kmp.scene3d
 
-import com.jlj.kmp.wgpu.BufferUsage
-import com.jlj.kmp.wgpu.Extent3D
-import com.jlj.kmp.wgpu.TexelCopyBufferInfo
-import com.jlj.kmp.wgpu.TexelCopyTextureInfo
-import com.jlj.kmp.wgpu.TextureDescriptor
-import com.jlj.kmp.wgpu.TextureFormat
-import com.jlj.kmp.wgpu.TextureUsage
-import com.jlj.kmp.wgpu.createBuffer
-import com.jlj.kmp.wgpu.createCommandEncoder
-import com.jlj.kmp.wgpu.createDevice
-import com.jlj.kmp.wgpu.createTexture
 import com.jlj.kmp.wgpu.textureCopyBytesPerRow
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlin.time.TimeSource
-import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * @CreateDate: 2026/12/29
@@ -177,7 +163,7 @@ class Engine(
         clearA: Float = 1f,
     ): EngineImage {
         require(width > 0 && height > 0) { "bad offscreen size" }
-        val device = createDevice(emptySet())
+        val device = createCompatDevice()
             ?: error("createDevice failed for offscreen")
         val colorTex = device.createTexture(
             TextureDescriptor(
@@ -224,18 +210,8 @@ class Engine(
                 Extent3D(width, height, 1),
             )
             device.queue.submit(enc.finish())
-            // staging/device 须活到 map 完成；finally 在 resume 之后跑。
-            val rgba = suspendCancellableCoroutine { cont ->
-                staging.mapReadAsync { result ->
-                    if (!cont.isActive) return@mapReadAsync
-                    result.fold(
-                        onSuccess = { bytes -> cont.resume(bytes) {} },
-                        onFailure = { err ->
-                            if (cont.isActive) cont.resumeWithException(err)
-                        },
-                    )
-                }
-            }
+            // staging/device 须活到 map 完成；finally 在 mapReadSuspend 返回之后跑。
+            val rgba = staging.mapReadSuspend()
             return EngineImage(width = width, height = height, rgbaBytes = rgba)
         } finally {
             runCatching { depthView.destroy() }

@@ -5,19 +5,24 @@ import android.view.Surface
 import com.jlj.kmp.wgpu.surface.AndroidSurfaces
 
 /**
- * @CreateDate: 2026/12/29
- * @Author: sofarnobug
- * @Description: Android EngineSurfaces → AndroidSurfaces.create。
+ * Android EngineSurfaces → AndroidSurfaces.createCanvasContext + 0.9 设备（suspend）。
  */
 actual object EngineSurfaces {
-    fun create(surface: Surface, width: Int, height: Int): EngineSurface? {
-        val gpu = AndroidSurfaces.create(surface, width, height, emptySet()) ?: return null
-        Log.i(
-            "kmp-scene-3d",
-            "EngineSurfaces.create backendId=${gpu.surfaceDevice.backendId} ${width}x${height}",
-        )
-        return EngineSurface(gpu)
-    }
+    private var lastError: String = ""
+    actual fun lastCreateError(): String = lastError
 
-    actual fun lastCreateError(): String = AndroidSurfaces.lastCreateError()
+    suspend fun create(surface: Surface, width: Int, height: Int): EngineSurface? {
+        return try {
+            val w = width.coerceAtLeast(1)
+            val h = height.coerceAtLeast(1)
+            val ctx = AndroidSurfaces.createCanvasContext(surface, w, h)
+            val es = createEngineSurface(ctx)
+            if (es == null) lastError = "createEngineSurface: no GPU adapter"
+            else Log.i("kmp-scene-3d", "EngineSurfaces.create ok ${w}x$h")
+            es
+        } catch (t: Throwable) {
+            lastError = t.message ?: t.toString()
+            null
+        }
+    }
 }

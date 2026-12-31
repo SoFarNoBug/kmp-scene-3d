@@ -5,7 +5,7 @@
 - 产品：**kmp-scene-3d**（KMP 薄 3D 引擎核）
 - 身份：**ADR 0001**–**0007**；**目标 tip 0.5** 完整渲染引擎（[ADR 0007](docs/adr/0007-complete-rendering-engine-0.5.md)）；**0.4** Content-Complete 主实现已落地（真机/渠道待发）
 - Maven：`kmp-scene-3d`（核）· `kmp-scene-3d-gltf`（0.5 起唯一 glTF 包；0.4 过渡期仍可能见 `kmp-gltf`）；包名 `com.jlj.kmp.scene3d`
-- GPU：首发 `kmp-wgpu` / `kmp-wgpu-surface` **0.7.0**，仅 **implementation**；本地 `includeBuild("../kmp-wgpu")`
+- GPU：`kmp-wgpu` / `kmp-wgpu-surface` **0.9.0**（0.9 公开面 `com.jlj.kmp.wgpu`，仅 **implementation**）；本地 `includeBuild("../kmp-wgpu")`；引擎内部经 `GpuCompatTypes.kt`/`GpuCompatRuntime.kt` 兼容壳调用 0.9，不对外露 wgpu
 - 资产：同仓 `kmp-gltf`（IR，硬依赖 `kmp-draco`）；桥 `kmp-scene-3d-gltf`（v1 烘焙扁平 + 按名跳过 outline）；UI 层另仓 KuiklyScene3d
 - 门禁表：[docs/device-check-list.md](docs/device-check-list.md) · Tokyo 可执行档在 KuiklyScene3d `docs/reviews/device-check-list/`
 

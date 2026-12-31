@@ -6,15 +6,23 @@ import com.jlj.kmp.wgpu.surface.OhosSurfaces
 import kotlinx.cinterop.COpaquePointer
 
 /**
- * @CreateDate: 2026/12/29
- * @Author: sofarnobug
- * @Description: Ohos EngineSurfaces → OhosSurfaces.create(OHNativeWindow*)。
+ * Ohos EngineSurfaces → OhosSurfaces.createCanvasContext(OHNativeWindow*) + 0.9 设备（suspend）。
  */
 actual object EngineSurfaces {
-    fun create(nativeWindow: COpaquePointer?, width: Int, height: Int): EngineSurface? {
-        val gpu = OhosSurfaces.create(nativeWindow, width, height, emptySet()) ?: return null
-        return EngineSurface(gpu)
-    }
+    private var lastError: String = ""
+    actual fun lastCreateError(): String = lastError
 
-    actual fun lastCreateError(): String = OhosSurfaces.lastCreateError()
+    suspend fun create(nativeWindow: COpaquePointer?, width: Int, height: Int): EngineSurface? {
+        return try {
+            val w = width.coerceAtLeast(1)
+            val h = height.coerceAtLeast(1)
+            val ctx = OhosSurfaces.createCanvasContext(nativeWindow, w, h)
+            val es = createEngineSurface(ctx)
+            if (es == null) lastError = "createEngineSurface: no GPU adapter"
+            es
+        } catch (t: Throwable) {
+            lastError = t.message ?: t.toString()
+            null
+        }
+    }
 }

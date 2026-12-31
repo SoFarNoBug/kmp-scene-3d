@@ -1,62 +1,27 @@
 package com.jlj.kmp.scene3d
 
-import com.jlj.kmp.wgpu.BufferUsage
-import com.jlj.kmp.wgpu.Device
-import com.jlj.kmp.wgpu.Extent3D
-import com.jlj.kmp.wgpu.TexelCopyBufferInfo
-import com.jlj.kmp.wgpu.TexelCopyTextureInfo
-import com.jlj.kmp.wgpu.TextureDescriptor
-import com.jlj.kmp.wgpu.TextureFormat
-import com.jlj.kmp.wgpu.TextureUsage
-import com.jlj.kmp.wgpu.createBuffer
-import com.jlj.kmp.wgpu.createCommandEncoder
-import com.jlj.kmp.wgpu.createDevice
-import com.jlj.kmp.wgpu.createDeviceAsync
-import com.jlj.kmp.wgpu.createTexture
 import com.jlj.kmp.wgpu.textureCopyBytesPerRow
 
 /**
- * @CreateDate: 2026/12/28
- * @Author: sofarnobug
- * @Description: 离屏冒烟：经 [createDevice] + [Renderer] 画一带深度的受光立方体。Android/iOS/Ohos 用 [runSync]；H5 用 [runAsync]。
+ * 离屏冒烟：用 0.9 兼容设备 + [Renderer] 画一带深度的受光立方体。
  */
 object PbrSceneSample {
-    fun runSync(): Result<Unit> {
-        val device = createDevice(emptySet())
-            ?: return Result.failure(
-                IllegalStateException("createDevice failed (sync unavailable on H5; use runAsync)"),
-            )
+    suspend fun run(): Result<Unit> {
+        val device = createCompatDevice()
+            ?: return Result.failure(IllegalStateException("createCompatDevice failed (no GPU adapter)"))
         return try {
-            device.renderPbrCuboidAssert()
+            val built = device.buildPbrCuboid()
+            try {
+                val bytes = built.staging.mapReadSuspend()
+                assertLitCenter(bytes, W_SAMPLE, H_SAMPLE)
+            } finally {
+                built.close()
+            }
             Result.success(Unit)
         } catch (t: Throwable) {
             Result.failure(t)
         } finally {
             runCatching { device.destroy() }
-        }
-    }
-
-    fun runAsync(onDone: (Result<Unit>) -> Unit) {
-        createDeviceAsync(emptySet()) { created ->
-            val device = created.getOrElse {
-                onDone(Result.failure(it))
-                return@createDeviceAsync
-            }
-            try {
-                val built = device.buildPbrCuboid()
-                built.staging.mapReadAsync { mapped ->
-                    val result = runCatching {
-                        val bytes = mapped.getOrThrow()
-                        assertLitCenter(bytes, W_SAMPLE, H_SAMPLE, textureCopyBytesPerRow(W_SAMPLE))
-                    }
-                    built.close()
-                    runCatching { device.destroy() }
-                    onDone(result)
-                }
-            } catch (t: Throwable) {
-                runCatching { device.destroy() }
-                onDone(Result.failure(t))
-            }
         }
     }
 
@@ -94,22 +59,12 @@ object PbrSceneSample {
 }
 
 private class PbrBuild(
-    val staging: com.jlj.kmp.wgpu.Buffer,
+    val staging: Buffer,
     private val rest: List<() -> Unit>,
 ) {
     fun close() {
         rest.forEach { runCatching { it() } }
         runCatching { staging.destroy() }
-    }
-}
-
-private fun Device.renderPbrCuboidAssert() {
-    val built = buildPbrCuboid()
-    try {
-        val bytes = built.staging.mapRead()
-        assertLitCenter(bytes, 64, 64)
-    } finally {
-        built.close()
     }
 }
 

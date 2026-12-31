@@ -4,27 +4,23 @@ import com.jlj.kmp.wgpu.surface.JsSurfaces
 import org.w3c.dom.HTMLCanvasElement
 
 /**
- * @CreateDate: 2026/12/29
- * @Author: sofarnobug
- * @Description: H5 EngineSurfaces → JsSurfaces.create（异步）。
+ * H5 EngineSurfaces → JsSurfaces.createCanvasContext(canvas) + 0.9 wasm 设备（suspend）。
  */
 actual object EngineSurfaces {
-    fun create(
-        canvas: HTMLCanvasElement,
-        width: Int,
-        height: Int,
-        onSuccess: (EngineSurface) -> Unit,
-        onError: (String) -> Unit,
-    ) {
-        JsSurfaces.create(
-            canvas = canvas,
-            width = width,
-            height = height,
-            requiredFeatures = emptySet(),
-            onSuccess = { gpu -> onSuccess(EngineSurface(gpu)) },
-            onError = onError,
-        )
-    }
+    private var lastError: String = ""
+    actual fun lastCreateError(): String = lastError
 
-    actual fun lastCreateError(): String = ""
+    suspend fun create(canvas: HTMLCanvasElement, width: Int, height: Int): EngineSurface? {
+        return try {
+            val w = width.coerceAtLeast(1)
+            val h = height.coerceAtLeast(1)
+            val ctx = JsSurfaces.createCanvasContext(canvas, w, h)
+            val es = createEngineSurface(ctx)
+            if (es == null) lastError = "createEngineSurface: no GPU adapter"
+            es
+        } catch (t: Throwable) {
+            lastError = t.message ?: t.toString()
+            null
+        }
+    }
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased / 0.5.x — 2026-12-31 · 迁到 kmp-wgpu 0.9 公开面
+
+- [BREAKING] 依赖 `kmp-wgpu` / `kmp-wgpu-surface` **0.9.0**（仅 `implementation`）；内部改经 `GpuCompatTypes.kt` + `GpuCompatRuntime.kt`（引擎私有兼容壳）调用 0.9 标准接口，公开面仍不露 wgpu 类型
+- [BREAKING] `EngineSurfaces.create(...)` 四端改为 **suspend**（0.9 设备创建统一 `suspend`）；Android `Surface` / iOS `CAMetalLayer*` / 鸿蒙 `OHNativeWindow*` / H5 `HTMLCanvasElement`；失败时看 `EngineSurfaces.lastCreateError()`
+- [CHANGE] `PbrSceneSample` 改为 `suspend fun run(): Result<Unit>`（移除 `runSync`/`runAsync` 回调面）
+- [CHANGE] `GPUPass` / 渲染目标走 0.9 对象；`Renderer.renderInternal` 的 GPU 计时因 0.9 IDL 无 `CommandEncoder.writeTimestamp` 诚实退化为 `gpuMs = NaN`（仍可运行，无伪造计时）
+- [NOTE] `ohosInclude/settings.gradle.kts` 增加 `includeBuild("../../kmp-wgpu/ohosInclude")` 本地复合，避免依赖 mavenLocal 0.9
+
 ## Unreleased / 0.5.0 — 2026-12-30
 
 完整渲染引擎（ADR 0007）；**GPU 余项主实现已落，未升 tip**（真机/端态见门禁表；H5 Query/Basis 可标 BLOCKED）。

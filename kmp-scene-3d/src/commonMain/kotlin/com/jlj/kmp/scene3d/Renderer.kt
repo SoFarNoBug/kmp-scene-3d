@@ -1,61 +1,6 @@
 package com.jlj.kmp.scene3d
 
-import com.jlj.kmp.wgpu.BindGroup
-import com.jlj.kmp.wgpu.BindGroupEntry
-import com.jlj.kmp.wgpu.BindGroupLayout
-import com.jlj.kmp.wgpu.BindGroupLayoutEntry
-import com.jlj.kmp.wgpu.BindGroupLayoutResource
-import com.jlj.kmp.wgpu.Buffer
-import com.jlj.kmp.wgpu.BufferBindingType
-import com.jlj.kmp.wgpu.BufferUsage
-import com.jlj.kmp.wgpu.CompareFunction
-import com.jlj.kmp.wgpu.DepthStencilState
-import com.jlj.kmp.wgpu.Device
-import com.jlj.kmp.wgpu.Extent3D
-import com.jlj.kmp.wgpu.FilterMode
-import com.jlj.kmp.wgpu.IndexFormat
-import com.jlj.kmp.wgpu.LoadOp
-import com.jlj.kmp.wgpu.PipelineLayout
-import com.jlj.kmp.wgpu.QuerySet
-import com.jlj.kmp.wgpu.QueryType
-import com.jlj.kmp.wgpu.RenderPipeline
-import com.jlj.kmp.wgpu.Sampler
-import com.jlj.kmp.wgpu.SamplerBindingType
-import com.jlj.kmp.wgpu.SamplerDescriptor
-import com.jlj.kmp.wgpu.ShaderModule
-import com.jlj.kmp.wgpu.ShaderStage
-import com.jlj.kmp.wgpu.SurfaceDevice
-import com.jlj.kmp.wgpu.TexelCopyBufferLayout
-import com.jlj.kmp.wgpu.TexelCopyTextureInfo
-import com.jlj.kmp.wgpu.Texture
-import com.jlj.kmp.wgpu.TextureDescriptor
-import com.jlj.kmp.wgpu.TextureFormat
-import com.jlj.kmp.wgpu.TextureSampleType
-import com.jlj.kmp.wgpu.TextureUsage
-import com.jlj.kmp.wgpu.TextureView
-import com.jlj.kmp.wgpu.TextureViewDescriptor
-import com.jlj.kmp.wgpu.TextureViewDimension
-import com.jlj.kmp.wgpu.VertexAttribute
-import com.jlj.kmp.wgpu.VertexBufferLayout
-import com.jlj.kmp.wgpu.VertexFormat
-import com.jlj.kmp.wgpu.createBindGroup
-import com.jlj.kmp.wgpu.createBindGroupLayout
-import com.jlj.kmp.wgpu.createBuffer
-import com.jlj.kmp.wgpu.createCommandEncoder
-import com.jlj.kmp.wgpu.createPipelineLayout
-import com.jlj.kmp.wgpu.createQuerySet
-import com.jlj.kmp.wgpu.createRenderPipeline
-import com.jlj.kmp.wgpu.createSampler
-import com.jlj.kmp.wgpu.createShaderModule
-import com.jlj.kmp.wgpu.createTexture
-import com.jlj.kmp.wgpu.resolveQuerySet
-import com.jlj.kmp.wgpu.surface.GpuSurface
-import com.jlj.kmp.wgpu.surface.createCommandEncoder
-import com.jlj.kmp.wgpu.surface.queue
 import com.jlj.kmp.wgpu.textureCopyBytesPerRow
-import com.jlj.kmp.wgpu.timestampPeriodNs
-import com.jlj.kmp.wgpu.writeBuffer
-import com.jlj.kmp.wgpu.writeTexture
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.pow
@@ -240,7 +185,7 @@ class Renderer(
         stagingBuf: Buffer,
         resolveQuerySet: (QuerySet, Int, Int, Buffer) -> Unit,
         timestampPeriodNs: Float,
-        encodeAndSubmit: ((com.jlj.kmp.wgpu.CommandEncoder) -> Unit) -> Unit,
+        encodeAndSubmit: ((CommandEncoder) -> Unit) -> Unit,
     ): Float {
         val ok = runCatching {
             resolveQuerySet(qs, 0, 2, resolveBuf)
@@ -892,7 +837,7 @@ class Renderer(
         createQuerySet: (Int, Int) -> QuerySet,
         resolveQuerySet: (QuerySet, Int, Int, Buffer) -> Unit,
         timestampPeriodNs: Float,
-        encodeAndSubmit: ((com.jlj.kmp.wgpu.CommandEncoder) -> Unit) -> Unit,
+        encodeAndSubmit: ((CommandEncoder) -> Unit) -> Unit,
         clearR: Float,
         clearG: Float,
         clearB: Float,
@@ -1151,7 +1096,7 @@ class Renderer(
         val shadowPipe = shadowPipeline
 
         fun encodeShadowPass(
-            enc: com.jlj.kmp.wgpu.CommandEncoder,
+            enc: CommandEncoder,
             depthTarget: TextureView,
             lightBg: BindGroup,
         ) {
