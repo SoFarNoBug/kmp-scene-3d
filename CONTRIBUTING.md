@@ -6,7 +6,7 @@
 ## 1. 架构一眼看懂
 
 ```text
-UI 层 / 宿主（KuiklyScene3d、原生壳、Compose MP …）
+UI 层 / 宿主（原生壳、Compose MP 或其它 UI 框架适配）
    │  EngineSurfaces.create(...)（suspend，各端原生 Surface/CAMetalLayer/OHNativeWindow/HTMLCanvasElement）
    ▼
 Engine（门面：一 Surface 一 Engine；拥有帧循环、DRS、Perf 窗、离屏 Renderer）
@@ -65,17 +65,17 @@ sh .codebuddy/hooks/run-hook.sh .codebuddy/hooks/compile-verify-stamp.mjs run \
 | `Renderer` / `GpuCompat*.kt` / GPU 提交路径 | 全 target 编译门 + 四端狗粮（尤其 `lights` / `perf` / `ibl` / `models`），见 §4 |
 | `kmp-wgpu` 原生层（Rust） | 不在本仓编：去 `kmp-wgpu` 跑对应 `build-*.sh` 并在下游同步产物 |
 | `kmp-ktx2-native/`（Rust/JNI） | `cd kmp-ktx2-native && ./build-android.sh` → `kmp-scene-3d-gltf/src/androidMain/jniLibs/arm64-v8a/libkmp_ktx2_native.so` |
-| 鸿蒙专属 / KBA | 经 `../KuiklyScene3d/ohos_build.sh` 或 `ohosInclude` 约定验证 |
+| 鸿蒙专属 / KBA | 经宿主工程的鸿蒙构建脚本或本仓 `ohosInclude` 约定验证 |
 | `kmp-scene-3d-gltf` 解析/贴图 | 全 target 编译门 + `models` 页（SittingBox / LittlestTokyo）+ H5 `npm run h5-smoke` |
 
 ## 4. 狗粮与验证
 
-本仓**没有**四端 App；真机 / 浏览器验证以同伴仓 [KuiklyScene3d](../KuiklyScene3d) 的 Demo 为准：
+本仓**没有**四端 App；真机 / 浏览器验证由外部宿主 Demo 工程（另行维护，本仓零 UI 框架必选依赖）承担：
 
-- 页面：`lights`（Dir / Spot / Point + Shadows ON/OFF）· `models`（SittingBox / **Tokyo**）· `ibl`（studio ON/OFF）· `perf`（S0 / S1_9 / S1_36）· `home`。
-- Android：`cd ../KuiklyScene3d && ./gradlew :androidApp:installDebug`，runbook 见 [KuiklyScene3d Android runbook](../KuiklyScene3d/docs/specs/kuikly-dev-android/runbook.md)。
-- H5：`cd ../KuiklyScene3d && PATH=/opt/homebrew/bin:$PATH npm run h5-smoke`（全量 rebuild + Playwright 双 oracle，产物 `build/h5-smoke/`）。
-- iOS / 鸿蒙：见 [KuiklyScene3d iOS](../KuiklyScene3d/docs/specs/kuikly-dev-ios/runbook.md) / [Ohos](../KuiklyScene3d/docs/specs/kuikly-dev-ohos/runbook.md) runbook（iOS 用 `linkPodDebugFrameworkIosSimulatorArm64` + Xcode；鸿蒙 `./ohos_build.sh` + `ohosApp/runOhosApp.sh`）。
+- 页面覆盖：`lights`（Dir / Spot / Point + Shadows ON/OFF）· `models`（SittingBox / **Tokyo**）· `ibl`（studio ON/OFF）· `perf`（S0 / S1_9 / S1_36）· `home`。
+- Android：在宿主工程装 Debug 包到真机，按其 runbook 点检页面。
+- H5：在宿主工程跑浏览器冒烟（`npm run h5-smoke` 等价门禁：全量 rebuild + Playwright 双 oracle）。
+- iOS / 鸿蒙：按宿主工程对应 runbook 编包上机（iOS `linkPodDebugFrameworkIosSimulatorArm64` + Xcode；鸿蒙 `ohos_build.sh` + 装 HAP）。
 - 引擎层离屏冒烟：`PbrSceneSample.run()`（`suspend`，有像素断言）。
 - 门禁记录：[docs/device-check-list.md](docs/device-check-list.md)（绿/勾选以它为准，冒烟绿 ≠ 真机表已勾）。
 
@@ -84,17 +84,17 @@ sh .codebuddy/hooks/run-hook.sh .codebuddy/hooks/compile-verify-stamp.mjs run \
 1. 引擎核 **Kotlin**；禁止把场景图下沉成 Rust/C++ 第二套绑定（除非新 ADR 推翻）。
 2. Renderer 主路径只走 wgpu 细 API；**禁止**包 `ModelPass` / `FullscreenPass` 糖。
 3. 公开面用 `EngineSurface` / `EngineSurfaces`；禁止 `api` 透出 `kmp-wgpu*`；核不创建 OS 窗口；一 Surface 一 Engine。
-4. 零 Kuikly 或其它 UI 框架必选依赖；UI 适配另仓（`KuiklyScene3d`）。
+4. 零任意 UI 框架必选依赖；UI 适配放独立模块/仓库。
 5. 右手 Y-up；`ColorSpace` 默认可配置（默认 `SrgbPbr`：albedo sRGB 意图、光照线性）。
 6. `GltfLoadOptions.bakeWorldTransforms` 默认 **false**（保层次）；主核不解析 glb，失败抛类型化 `GltfLoadException`。
 7. 身份 / 边界变更先改 `CONTEXT.md` + ADR，再改代码。
 8. 样例/冒烟入口保持在 `PbrSceneSample`；新增公开 API 同步补 `docs/guide.md` 与 `CHANGELOG.md`。
 
-## 6. 发布与下游本地联调
+## 6. 发布与宿主本地联调
 
 - 产物坐标：`io.github.sofarnobug:kmp-scene-3d`（核）· `io.github.sofarnobug:kmp-scene-3d-gltf`（唯一对外 glTF 坐标；0.4 过渡期曾见 `kmp-gltf`，不再单独发）。版本号在 `gradle.properties`（`MAVEN_VERSION`）；当前分支已推 origin，未发渠道。
-- 下游本地联调：下游 `settings.gradle.kts` 用 `includeBuild("../kmp-wgpu")`（或下游 `kmp.wgpu.local=true` 机制）与 `../kmp-scene-3d`；鸿蒙走 `ohosInclude`。
-- 发版前：全 target 编译门 + 狗粮 + `CHANGELOG.md` 条目 + 同步下游依赖版本（`kmp-scene-3d` 0.x 与 `kmp-wgpu` 0.9 的版本配对）。
+- 宿主本地联调：宿主 `settings.gradle.kts` 用 `includeBuild("../kmp-wgpu")` 与 `../kmp-scene-3d`（或宿主 `kmp.wgpu.local=true` 机制）；鸿蒙走 `ohosInclude`。
+- 发版前：全 target 编译门 + 狗粮 + `CHANGELOG.md` 条目 + 通知宿主/消费方同步版本（`kmp-scene-3d` 0.x 与 `kmp-wgpu` 0.9 的版本配对）。
 
 ## 7. 相关文档
 
@@ -106,4 +106,4 @@ sh .codebuddy/hooks/run-hook.sh .codebuddy/hooks/compile-verify-stamp.mjs run \
 | [docs/roadmap.md](docs/roadmap.md) · [CHANGELOG.md](CHANGELOG.md) | 版本板与已落地/BLOCKED |
 | [docs/adr/](docs/adr/) | ADR 0001–0007（`0007` = 0.5 目标） |
 | [CONTEXT.md](CONTEXT.md) | 术语与边界 |
-| [KuiklyScene3d/CONTRIBUTING.md](../KuiklyScene3d/CONTRIBUTING.md) | 四端起服 / UI 狗粮总入口 |
+| 外部宿主工程文档（另行维护） | 四端起服 / 真机与浏览器狗粮 |

@@ -6,8 +6,8 @@
 - 身份：**ADR 0001**–**0007**；**目标 tip 0.5** 完整渲染引擎（[ADR 0007](docs/adr/0007-complete-rendering-engine-0.5.md)）；**0.4** Content-Complete 主实现已落地（真机/渠道待发）
 - Maven：`kmp-scene-3d`（核）· `kmp-scene-3d-gltf`（0.5 起唯一 glTF 包；0.4 过渡期仍可能见 `kmp-gltf`）；包名 `com.jlj.kmp.scene3d`
 - GPU：`kmp-wgpu` / `kmp-wgpu-surface` **0.9.0**（0.9 公开面 `com.jlj.kmp.wgpu`，仅 **implementation**）；本地 `includeBuild("../kmp-wgpu")`；引擎内部经 `GpuCompatTypes.kt`/`GpuCompatRuntime.kt` 兼容壳调用 0.9，不对外露 wgpu
-- 资产：同仓 `kmp-gltf`（IR，硬依赖 `kmp-draco`）；桥 `kmp-scene-3d-gltf`（v1 烘焙扁平 + 按名跳过 outline）；UI 层另仓 KuiklyScene3d
-- 门禁表：[docs/device-check-list.md](docs/device-check-list.md) · Tokyo 可执行档在 KuiklyScene3d `docs/reviews/device-check-list/`
+- 资产：同仓 `kmp-gltf`（IR，硬依赖 `kmp-draco`）；桥 `kmp-scene-3d-gltf`（v1 烘焙扁平 + 按名跳过 outline）；UI 适配层另模块/另仓
+- 门禁表：[docs/device-check-list.md](docs/device-check-list.md)
 
 ## 文档角色（按读者）
 
@@ -19,13 +19,13 @@
 | 操作细则 / 排障表 | [docs/runbook.md](docs/runbook.md) |
 | 术语 / 决策 / 进度 / 端态门禁 | [CONTEXT.md](CONTEXT.md) · [docs/adr/](docs/adr/) · [docs/roadmap.md](docs/roadmap.md) · [docs/device-check-list.md](docs/device-check-list.md) |
 
-接手阅读顺序：本文件 → [CONTRIBUTING.md](CONTRIBUTING.md) → [CONTEXT.md](CONTEXT.md) → [docs/roadmap.md](docs/roadmap.md) → ADR 0001–0007（**[0007](docs/adr/0007-complete-rendering-engine-0.5.md)** 为目标 tip 0.5）→ 同伴 [kmp-wgpu](../kmp-wgpu/)（GPU 底座 0.9）与 [KuiklyScene3d](../KuiklyScene3d/)（UI 层狗粮）。
+接手阅读顺序：本文件 → [CONTRIBUTING.md](CONTRIBUTING.md) → [CONTEXT.md](CONTEXT.md) → [docs/roadmap.md](docs/roadmap.md) → ADR 0001–0007（**[0007](docs/adr/0007-complete-rendering-engine-0.5.md)** 为目标 tip 0.5）→ 同伴 [kmp-wgpu](../kmp-wgpu/)（GPU 底座 0.9）。
 
 ## 硬规则（摘录）
 
 1. 引擎核 **Kotlin**；禁止把场景图下沉成 Rust/C++ 第二套绑定（除非新 ADR 推翻）。
 2. 只走 wgpu **细 API**（实现内）；禁止 Renderer 主路径包 `ModelPass` / `FullscreenPass`。
-3. **零** Kuikly 或其它 UI 框架必选依赖；UI 适配另模块另波。
+3. **零**任意 UI 框架必选依赖；UI 适配另模块另仓。
 4. **0.2**：公开面用 `EngineSurface` / `EngineSurfaces`；禁止 `api` 透出 wgpu；核不创建 OS 窗口。
 5. 右手 Y-up；色域默认可配置且默认 PBR/sRGB 约定。
 6. 改身份 / 边界先改 CONTEXT + ADR。

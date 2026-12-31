@@ -1,7 +1,7 @@
 # kmp-scene-3d 接入指南（0.9 / 0.5 目标）
 
 写给**要接入本库的人（以及宿主项目的编码 AI）**：本库都有哪些 API、每类 API 怎么用、平台入口怎么接。
-本仓是**引擎核**：负责 Scene / Camera / Renderer / GPU 提交，**不拥有 OS 窗口**，也不含 Kuikly 依赖。要在 Kuikly 里用 → [KuiklyScene3d 接入指南](../../KuiklyScene3d/docs/guide.md)。
+本仓是**引擎核**：负责 Scene / Camera / Renderer / GPU 提交，**不拥有 OS 窗口**，也不含任何 UI 框架依赖；窗口、手势与 UI 框架适配由各宿主工程完成。
 代码省略 import；公开类型都在 `com.jlj.kmp.scene3d`，glTF 桥在 `com.jlj.kmp.scene3d.gltf`。
 
 ## 1. 依赖
@@ -255,9 +255,9 @@ try {
 ```
 
 - 依赖 `kmp-scene-3d-gltf`（内部 `IrGltfLoader : GltfLoader`；解析 Draco、缺切线用 `TangentGen` 生成、KTX2 贴图、蒙皮/材质/层次节点）。`GltfLoadOptions`：`bakeWorldTransforms` 默认 `false`（保留层次，true 才烘焙扁平）；`skipOutlineMaterials` 默认 `true`。主核只有 `GltfLoader` 接口与 `NoOpGltfLoader`（未接线会抛 `GltfLoadException`），不直接依赖 glTF/Draco。
-- 动画：`IrGltfLoader.loadAnimations(doc)` 把 `GltfDocument` 动画转成 `List<Animation>`（节点名绑定）；`GltfDocument` 来自 `kmp-gltf` 的 `GltfDocument.parse(bytes)`，或直接用宿主/UI 层的加载封装（KuiklyScene3d 提供 `Scene3dGltf`）。
+- 动画：`IrGltfLoader.loadAnimations(doc)` 把 `GltfDocument` 动画转成 `List<Animation>`（节点名绑定）；`GltfDocument` 来自 `kmp-gltf` 的 `GltfDocument.parse(bytes)`，或由宿主的 UI 适配层封装为异步加载入口。
 - KTX2：`Ktx2BasisDecoder`（`Ktx2Decoder` 实现）`decode(bytes): DecodedTexture(width, height, rgbaBytes, mipCount)`；未压缩 RGBA8 全端可用，Basis 超压缩仅 Android 走 `kmp-ktx2-native`，其余端诚实抛 `GltfLoadException`。
-- H5 端 `IrGltfLoader` 默认图片解码只覆盖 PNG；宿主要加载带嵌入图（尤其 JPEG）的 glb 时，先用 `Scene3dH5GltfImages.withPreloadedDecoders(glb)`（`KuiklyScene3d` 提供，浏览器 `createImageBitmap` 预解码 + `GltfImageDecoders.setDefault`），加载完 `clearOverride()`。
+- H5 端 `IrGltfLoader` 默认图片解码只覆盖 PNG；宿主加载带嵌入图（尤其 JPEG）的 glb 时，需在浏览器侧用 `createImageBitmap` 等预解码嵌入图，并通过 `GltfImageDecoders.setDefault(...)`（`kmp-gltf`）注册图片解码器，加载完 `GltfImageDecoders.setDefault(null)` 还原。
 
 ## 14. 平台入口与排错
 
@@ -279,5 +279,5 @@ try {
 ## 15. 样例与验收入口
 
 - `PbrSceneSample.buildDemoScene()` 返回最小受光立方体 `Pair<Scene, PerspectiveCamera>`；`suspend PbrSceneSample.run(): Result<Unit>` 是离屏渲染冒烟（有像素断言）。
-- 四端真实视觉与全功能验收在 [KuiklyScene3d](https://github.com/SoFarNoBug/KuiklyScene3d) 的 `home / models / lights / ibl / perf` 页面完成；门禁记录见 [docs/device-check-list.md](device-check-list.md)。
+- 四端真实视觉与全功能验收由外部宿主 Demo 工程（另行维护）完成；门禁记录见 [docs/device-check-list.md](device-check-list.md)。
 - 术语与边界见 [CONTEXT.md](../CONTEXT.md)；设计与取舍见 [docs/adr/0007-complete-rendering-engine-0.5.md](adr/0007-complete-rendering-engine-0.5.md)。

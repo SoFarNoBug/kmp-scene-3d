@@ -32,7 +32,7 @@ engine.setContent(scene, camera)
 | **HarmonyOS** | GLES | `EngineSurfaces.create(OHNativeWindow*, w, h)` |
 | **Web / H5** | WebGPU 优先，WebGL2 兜底（wasm） | `EngineSurfaces.create(HTMLCanvasElement, w, h)` |
 
-四端编译与冒烟已通过（经 [KuiklyScene3d](https://github.com/SoFarNoBug/KuiklyScene3d) 壳验证：三星 SM-A505F / iPhone Duo 模拟器 / 华为 Mate 60 Pro / Chromium h5-smoke 4/4；iOS 物理真机待测）。0.5 各能力端态勾选以 [docs/device-check-list.md](docs/device-check-list.md) 为准。
+四端编译与冒烟已通过（三星 SM-A505F / iPhone Duo 模拟器 / 华为 Mate 60 Pro / Chromium 浏览器冒烟 4/4；iOS 物理真机待测）。0.5 各能力端态勾选以 [docs/device-check-list.md](docs/device-check-list.md) 为准。
 
 ## 能做什么
 
@@ -51,7 +51,7 @@ engine.setContent(scene, camera)
 ## 这套库怎么分层
 
 ```text
-UI 层（KuiklyScene3d / 原生 / Compose Multiplatform …）
+UI 层 / 宿主（原生、Compose Multiplatform 或其它 UI 框架适配）
     │  EngineSurfaces + FramePump
     ▼
 kmp-scene-3d              ← 本仓：Scene / Camera / Lights / Renderer / Engine
@@ -73,7 +73,6 @@ kmp-wgpu (+ surface)      ← GPU 底座（WebGPU 风格原语）
 | 查术语 / 设计决定 | [CONTEXT.md](CONTEXT.md) · [docs/adr/0007](docs/adr/0007-complete-rendering-engine-0.5.md)（0.5 目标） |
 | 版本与进度 / 门禁 / 起服排障 | [CHANGELOG.md](CHANGELOG.md) · [docs/roadmap.md](docs/roadmap.md) · [docs/device-check-list.md](docs/device-check-list.md) · [docs/runbook.md](docs/runbook.md) |
 | 底层 GPU 原语 | [kmp-wgpu README](https://github.com/SoFarNoBug/kmp-wgpu) |
-| Kuikly UI 接入 | [KuiklyScene3d](https://github.com/SoFarNoBug/KuiklyScene3d) |
 
 ## 版本与包
 

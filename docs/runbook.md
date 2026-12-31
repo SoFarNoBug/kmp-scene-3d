@@ -1,7 +1,7 @@
 # runbook · kmp-scene-3d（操作细则）
 
-> 本文件是 [CONTRIBUTING.md](../CONTRIBUTING.md)（开发者文档）的操作细则：编译门命令 / 依赖旁路 / Basis so / 经 KuiklyScene3d 狗粮与排障表。  
-> 本仓**无**四端 App；Present 真机以同伴 [KuiklyScene3d](../../KuiklyScene3d) 的 runbook 为准。
+> 本文件是 [CONTRIBUTING.md](../CONTRIBUTING.md)（开发者文档）的操作细则：编译门命令 / 依赖旁路 / Basis so / 经外部宿主工程狗粮与排障表。  
+> 本仓**无**四端 App；Present 真机验证由外部宿主工程承担。
 
 ## 前置
 
@@ -10,7 +10,7 @@
 | JDK | **17** |
 | 旁路 | `settings.gradle.kts` → `includeBuild("../kmp-wgpu")` + `includeBuild("../kmp-draco")` |
 | GPU | `kmp-wgpu` + `kmp-wgpu-surface`（implementation；勿 `api` 透出） |
-| UI 狗粮 | 另仓 `../KuiklyScene3d`（本仓零 Kuikly 必选依赖） |
+| UI 狗粮 | 外部宿主工程（另行维护；本仓零 UI 框架必选依赖） |
 
 ## 编译门（改源码必过）
 
@@ -33,7 +33,7 @@ sh .codebuddy/hooks/run-hook.sh .codebuddy/hooks/compile-verify-stamp.mjs run \
 | 改了什么 | 另跑 |
 |---|---|
 | `kmp-ktx2-native/`（Rust/JNI） | `kmp-ktx2-native/build-android.sh` → `kmp-scene-3d-gltf/.../jniLibs` |
-| Ohos 专属 / KBA | 经 KuiklyScene3d `ohos_build.sh` 或本仓 `ohosInclude` 约定 |
+| Ohos 专属 / KBA | 经宿主工程的鸿蒙构建脚本或本仓 `ohosInclude` 约定 |
 | `kmp-wgpu-native` | **在 kmp-wgpu 仓**编各端 so/wasm；本仓 Gradle 不编 Rust |
 
 仅文档：`compile-verify-stamp.mjs skip --reason "..."`（有源码改动会被拒）。
@@ -49,18 +49,13 @@ sh .codebuddy/hooks/run-hook.sh .codebuddy/hooks/compile-verify-stamp.mjs run \
 | `docs/device-check-list.md` | 端态门禁登记 |
 | `docs/adr/0007-*.md` | tip 0.5 目标 |
 
-## 经 KuiklyScene3d 狗粮（真机 / H5）
+## 经外部宿主工程狗粮（真机 / H5）
 
-引擎行为变更（灯/影/IBL/蒙皮/glSafe/排序…）须在 UI 仓点全矩阵，勿只编译绿：
+引擎行为变更（灯/影/IBL/蒙皮/glSafe/排序…）须在外部宿主 Demo 工程点全矩阵，勿只编译绿：
 
-```bash
-cd ../KuiklyScene3d
-# Android 见 docs/specs/kuikly-dev-android/runbook.md
-./gradlew :androidApp:installDebug
-```
-
-必点：`lights` Dir/Spot/Point + Shadows ON/OFF · `models` SittingBox/**Tokyo** · `perf` S0/S1_9/**S1_36** · `ibl` ON/OFF。  
-H5：`npm run h5-smoke` + [kuikly-dev-h5/runbook.md](../../KuiklyScene3d/docs/specs/kuikly-dev-h5/runbook.md)。
+- Android：在宿主工程装 Debug 包到真机（无独立 UI 仓时，按宿主工程 Android runbook 起服）。
+- H5：在宿主工程跑浏览器冒烟（`npm run h5-smoke` 等价门禁）。
+- 必点页面：`lights` Dir/Spot/Point + Shadows ON/OFF · `models` SittingBox/**Tokyo** · `perf` S0/S1_9/**S1_36** · `ibl` ON/OFF。
 
 ## GLES / glSafe（Android 常见）
 
@@ -95,4 +90,4 @@ cd kmp-ktx2-native
 | [CONTEXT.md](../CONTEXT.md) | 术语 |
 | [docs/roadmap.md](roadmap.md) | 版本板 |
 | [docs/device-check-list.md](device-check-list.md) | 门禁表 |
-| [KuiklyScene3d/CONTRIBUTING.md](../../KuiklyScene3d/CONTRIBUTING.md) | UI 四端起服总入口 |
+| 外部宿主工程文档（另行维护） | 四端起服 / 真机与浏览器狗粮 |
