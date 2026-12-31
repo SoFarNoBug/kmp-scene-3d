@@ -9,15 +9,17 @@
 - 资产：同仓 `kmp-gltf`（IR，硬依赖 `kmp-draco`）；桥 `kmp-scene-3d-gltf`（v1 烘焙扁平 + 按名跳过 outline）；UI 层另仓 KuiklyScene3d
 - 门禁表：[docs/device-check-list.md](docs/device-check-list.md) · Tokyo 可执行档在 KuiklyScene3d `docs/reviews/device-check-list/`
 
-## 接手阅读顺序
+## 文档角色（按读者）
 
-1. 本文件
-2. [CONTEXT.md](CONTEXT.md)
-3. [docs/roadmap.md](docs/roadmap.md)
-4. [ADR 0001](docs/adr/0001-independent-thin-engine-core.md)–[0006](docs/adr/0006-content-complete-0.4.md) · **[0007](docs/adr/0007-complete-rendering-engine-0.5.md)**（目标 tip 0.5）
-5. [README.md](README.md)
-6. 编译 / 旁路 / 狗粮：[docs/runbook.md](docs/runbook.md)
-7. 同伴：[kmp-wgpu](../kmp-wgpu/) CONTEXT + ADR 0009（Engine substrate）；UI 真机 [KuiklyScene3d/CONTRIBUTING.md](../KuiklyScene3d/CONTRIBUTING.md)
+| 你是 | 打开 |
+|---|---|
+| 路人 / AI 检索：这是什么、支持哪些平台与能力 | [README.md](README.md)（项目门面） |
+| 接入方 / 宿主编码 AI：全部公开 API 与用法 | [docs/guide.md](docs/guide.md)（接入指南） |
+| 维护者 / 编码与构建 AI：架构、布局、编译门、狗粮、发版 | **[CONTRIBUTING.md](CONTRIBUTING.md)** + 本文件（AI 硬规则） |
+| 操作细则 / 排障表 | [docs/runbook.md](docs/runbook.md) |
+| 术语 / 决策 / 进度 / 端态门禁 | [CONTEXT.md](CONTEXT.md) · [docs/adr/](docs/adr/) · [docs/roadmap.md](docs/roadmap.md) · [docs/device-check-list.md](docs/device-check-list.md) |
+
+接手阅读顺序：本文件 → [CONTRIBUTING.md](CONTRIBUTING.md) → [CONTEXT.md](CONTEXT.md) → [docs/roadmap.md](docs/roadmap.md) → ADR 0001–0007（**[0007](docs/adr/0007-complete-rendering-engine-0.5.md)** 为目标 tip 0.5）→ 同伴 [kmp-wgpu](../kmp-wgpu/)（GPU 底座 0.9）与 [KuiklyScene3d](../KuiklyScene3d/)（UI 层狗粮）。
 
 ## 硬规则（摘录）
 

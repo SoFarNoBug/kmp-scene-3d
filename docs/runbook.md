@@ -1,6 +1,6 @@
-# runbook · kmp-scene-3d
+# runbook · kmp-scene-3d（操作细则）
 
-> 引擎核本地编译 / 依赖旁路 / Basis so / 经 KuiklyScene3d 狗粮。  
+> 本文件是 [CONTRIBUTING.md](../CONTRIBUTING.md)（开发者文档）的操作细则：编译门命令 / 依赖旁路 / Basis so / 经 KuiklyScene3d 狗粮与排障表。  
 > 本仓**无**四端 App；Present 真机以同伴 [KuiklyScene3d](../../KuiklyScene3d) 的 runbook 为准。
 
 ## 前置
